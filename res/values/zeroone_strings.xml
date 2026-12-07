@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+ * SPDX-FileCopyrightText: 2026 ZeroOne OS
+ * SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_gallery_title">Gallery</string>
+    <string name="zo_pick_media">Select Media</string>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_grid_cols_toast">Grid layout: %1$d columns</string>
+
+    <string name="zo_tab_photos">Photos</string>
+    <string name="zo_tab_albums">Albums</string>
+    <string name="zo_tab_utilities">Utilities</string>
+
+    <string name="zo_filter_all">All</string>
+    <string name="zo_filter_fav">♥ Favorites</string>
+    <string name="zo_filter_videos">🎬 Videos</string>
+    <string name="zo_filter_hdr">✨ HDR / RAW</string>
+    <string name="zo_filter_screenshots">📱 Screenshots</string>
+    <string name="zo_empty_media">No photos or videos found.</string>
+
+    <string name="zo_album_pinned">Album pinned to top</string>
+    <string name="zo_album_unpinned">Album unpinned</string>
+
+    <string name="zo_action_share">Share</string>
+    <string name="zo_action_edit">Edit</string>
+    <string name="zo_action_trim">Trim</string>
+    <string name="zo_action_vault">Vault</string>
+    <string name="zo_action_trash">Trash</string>
+    <string name="zo_action_failed">Action could not be completed</string>
+    <string name="zo_loading_exif">Reading EXIF metadata…</string>
+
+    <string name="zo_vault_title_count">🔒 Private Vault (%1$d)</string>
+    <string name="zo_vault_locked_sub">Hidden from timeline &amp; other apps. Protected by biometrics.</string>
+    <string name="zo_vault_unlocked_sub">Unlocked — auto-locks when leaving Gallery.</string>
+    <string name="zo_vault_unlock">Unlock</string>
+    <string name="zo_vault_lock">Lock</string>
+    <string name="zo_vault_empty">No items in Private Vault yet.</string>
+    <string name="zo_vault_auth_title">Unlock Private Vault</string>
+    <string name="zo_vault_auth_sub">Verify identity to access locked media</string>
+    <string name="zo_vault_auth_failed">Authentication canceled</string>
+    <string name="zo_vault_moved_toast">Copied to Private Vault — confirm removing public copy</string>
+    <string name="zo_restore">Restore</string>
+    <string name="zo_restored_toast">Restored to Pictures/ZeroOne Restored</string>
+
+    <string name="zo_privacy_share_title">Privacy Share (Strip GPS &amp; EXIF)</string>
+    <string name="zo_privacy_share_desc">Remove location coordinates &amp; camera metadata automatically when sharing.</string>
+    <string name="zo_privacy_share_toast">Sharing clean copy (GPS &amp; EXIF stripped)</string>
+
+    <string name="zo_dup_media_title">Duplicate &amp; Burst Cleaner</string>
+    <string name="zo_dup_media_clean">Storage looks clean — 0 exact duplicates found.</string>
+    <string name="zo_dup_media_found">Found %1$d duplicate item(s) (%2$s).</string>
+    <string name="zo_ss_sweeper_title">Old Screenshot Sweeper</string>
+    <string name="zo_ss_sweeper_clean">No screenshots older than 30 days.</string>
+    <string name="zo_ss_sweeper_found">%1$d screenshot(s) older than 30 days (%2$s).</string>
+    <string name="zo_clean_label">Clean</string>
+    <string name="zo_trash_btn">Trash (%1$d)</string>
+
+    <string name="zo_trash_title">Recycle Bin (30 Days)</string>
+    <string name="zo_trash_empty">Recycle Bin is empty.</string>
+    <string name="zo_trash_count">%1$d item(s) recoverable in MediaStore Trash.</string>
+    <string name="zo_empty_label">Empty</string>
+    <string name="zo_restore_all">Restore All</string>
+
+    <string name="zo_amoled_title">AMOLED Pure Black</string>
+    <string name="zo_amoled_summary">Use pure #000000 canvas in Dark Mode</string>
+
+    <string name="zo_studio_title">ZeroOne Studio</string>
+    <string name="zo_studio_save">Save Copy</string>
+    <string name="zo_studio_saving">Rendering edited copy…</string>
+    <string name="zo_studio_saved">Saved to Pictures/ZeroOne Studio</string>
+    <string name="zo_studio_auto">✨ Auto</string>
+    <string name="zo_studio_auto_done">Auto enhanced</string>
+    <string name="zo_studio_reset">Reset</string>
+    <string name="zo_studio_exposure">Exposure</string>
+    <string name="zo_studio_contrast">Contrast</string>
+    <string name="zo_studio_saturation">Saturation</string>
+</resources>

@@ -28,4 +28,6 @@
  -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-path name="external_files" path="."/>
+    <cache-path name="zeroone_share" path="zeroone_share/"/>
+    <files-path name="zeroone_vault" path="zeroone_vault/"/>
 </paths>

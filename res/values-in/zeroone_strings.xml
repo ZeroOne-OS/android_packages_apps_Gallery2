@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+ * SPDX-FileCopyrightText: 2026 ZeroOne OS
+ * SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_gallery_title">Galeri</string>
+    <string name="zo_pick_media">Pilih Media</string>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_grid_cols_toast">Tata letak grid: %1$d kolom</string>
+
+    <string name="zo_tab_photos">Foto</string>
+    <string name="zo_tab_albums">Album</string>
+    <string name="zo_tab_utilities">Utilitas</string>
+
+    <string name="zo_filter_all">Semua</string>
+    <string name="zo_filter_fav">♥ Favorit</string>
+    <string name="zo_filter_videos">🎬 Video</string>
+    <string name="zo_filter_hdr">✨ HDR / RAW</string>
+    <string name="zo_filter_screenshots">📱 Tangkapan</string>
+    <string name="zo_empty_media">Belum ada foto atau video.</string>
+
+    <string name="zo_album_pinned">Album disematkan ke atas</string>
+    <string name="zo_album_unpinned">Sematkan album dilepas</string>
+
+    <string name="zo_action_share">Bagikan</string>
+    <string name="zo_action_edit">Edit</string>
+    <string name="zo_action_trim">Potong</string>
+    <string name="zo_action_vault">Brankas</string>
+    <string name="zo_action_trash">Sampah</string>
+    <string name="zo_action_failed">Aksi gagal dijalankan</string>
+    <string name="zo_loading_exif">Membaca metadata EXIF…</string>
+
+    <string name="zo_vault_title_count">🔒 Brankas Privat (%1$d)</string>
+    <string name="zo_vault_locked_sub">Disembunyikan dari linimasa &amp; aplikasi lain. Dikunci biometrik.</string>
+    <string name="zo_vault_unlocked_sub">Terbuka — terkunci otomatis saat keluar Galeri.</string>
+    <string name="zo_vault_unlock">Buka</string>
+    <string name="zo_vault_lock">Kunci</string>
+    <string name="zo_vault_empty">Belum ada media di Brankas Privat.</string>
+    <string name="zo_vault_auth_title">Buka Brankas Privat</string>
+    <string name="zo_vault_auth_sub">Verifikasi identitas untuk mengakses media terkunci</string>
+    <string name="zo_vault_auth_failed">Autentikasi dibatalkan</string>
+    <string name="zo_vault_moved_toast">Disalin ke Brankas Privat — konfirmasi hapus salinan publik</string>
+    <string name="zo_restore">Pulihkan</string>
+    <string name="zo_restored_toast">Dipulihkan ke Pictures/ZeroOne Restored</string>
+
+    <string name="zo_privacy_share_title">Bagikan Privat (Hapus GPS &amp; EXIF)</string>
+    <string name="zo_privacy_share_desc">Hapus koordinat lokasi &amp; metadata kamera otomatis saat berbagi foto.</string>
+    <string name="zo_privacy_share_toast">Berbagi salinan bersih (GPS &amp; EXIF dihapus)</string>
+
+    <string name="zo_dup_media_title">Pembersih Duplikat &amp; Burst</string>
+    <string name="zo_dup_media_clean">Penyimpanan bersih — 0 duplikat ditemukan.</string>
+    <string name="zo_dup_media_found">Ditemukan %1$d media duplikat (%2$s).</string>
+    <string name="zo_ss_sweeper_title">Pembersih Tangkapan Lama</string>
+    <string name="zo_ss_sweeper_clean">Tidak ada tangkapan layar lebih dari 30 hari.</string>
+    <string name="zo_ss_sweeper_found">%1$d tangkapan layar lebih dari 30 hari (%2$s).</string>
+    <string name="zo_clean_label">Bersih</string>
+    <string name="zo_trash_btn">Buang (%1$d)</string>
+
+    <string name="zo_trash_title">Tempat Sampah (30 Hari)</string>
+    <string name="zo_trash_empty">Tempat Sampah kosong.</string>
+    <string name="zo_trash_count">%1$d item bisa dipulihkan dari Sampah MediaStore.</string>
+    <string name="zo_empty_label">Kosong</string>
+    <string name="zo_restore_all">Pulihkan Semua</string>
+
+    <string name="zo_amoled_title">AMOLED Hitam Pekat</string>
+    <string name="zo_amoled_summary">Gunakan kanvas #000000 penuh pada Mode Gelap</string>
+
+    <string name="zo_studio_title">ZeroOne Studio</string>
+    <string name="zo_studio_save">Simpan Salinan</string>
+    <string name="zo_studio_saving">Menyimpan hasil edit…</string>
+    <string name="zo_studio_saved">Disimpan ke Pictures/ZeroOne Studio</string>
+    <string name="zo_studio_auto">✨ Otomatis</string>
+    <string name="zo_studio_auto_done">Peningkatan otomatis diterapkan</string>
+    <string name="zo_studio_reset">Reset</string>
+    <string name="zo_studio_exposure">Eksposur</string>
+    <string name="zo_studio_contrast">Kontras</string>
+    <string name="zo_studio_saturation">Saturasi</string>
+</resources>

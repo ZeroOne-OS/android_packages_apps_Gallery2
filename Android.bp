@@ -8,11 +8,13 @@ android_app {
     static_libs: [
         "com.google.android.material_material",
         "androidx.annotation_annotation",
+        "androidx.appcompat_appcompat",
         "androidx.fragment_fragment",
         "androidx.heifwriter_heifwriter",
         "androidx.legacy_legacy-support-core-ui",
         "androidx.core_core",
         "androidx.legacy_legacy-support-v13",
+        "androidx.recyclerview_recyclerview",
         "com.android.gallery3d.common2",
         "xmp_toolkit",
         "mp4parser",
