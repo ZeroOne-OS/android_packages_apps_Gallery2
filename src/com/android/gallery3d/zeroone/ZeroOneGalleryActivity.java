@@ -743,7 +743,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                 getString(R.string.zo_privacy_share_title),
                 getString(R.string.zo_privacy_share_desc),
                 ZeroOneGalleryPrefs.isPrivacyStripEnabled(this),
-                checked -> ZeroOneGalleryPrefs.setPrivacyStripEnabled(this, checked)),
+                (btn, checked) -> ZeroOneGalleryPrefs.setPrivacyStripEnabled(this, checked)),
                 utilCardLp());
 
         // 3. Duplicate & Burst Cleaner
@@ -796,7 +796,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                 getString(R.string.zo_amoled_title),
                 getString(R.string.zo_amoled_summary),
                 ZeroOneGalleryPrefs.isAmoledDark(this),
-                checked -> {
+                (btn, checked) -> {
                     ZeroOneGalleryPrefs.setAmoledDark(this, checked);
                     applySurfaces();
                 }),
