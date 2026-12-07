@@ -3,7 +3,7 @@ package {
 }
 
 android_app {
-    name: "Gallery2",
+    name: "ZeroOneGallery",
 
     static_libs: [
         "com.google.android.material_material",
@@ -31,8 +31,11 @@ android_app {
 
     overrides: [
         "Gallery",
+        "Gallery2",
         "Gallery3D",
         "GalleryNew3D",
+        "Glimpse",
+        "Photos",
     ],
 
     sdk_version: "current",
