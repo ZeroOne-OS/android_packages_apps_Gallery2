@@ -2,6 +2,11 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+// Base product makefiles may list Gallery2; ZeroOneGallery overrides it.
+phony {
+    name: "Gallery2",
+}
+
 android_app {
     name: "ZeroOneGallery",
 
