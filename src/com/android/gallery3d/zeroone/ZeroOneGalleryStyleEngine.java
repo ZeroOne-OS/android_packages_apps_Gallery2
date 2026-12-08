@@ -8,7 +8,6 @@ package com.android.gallery3d.zeroone;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -20,6 +19,7 @@ import android.view.Window;
 import android.view.WindowInsetsController;
 
 import androidx.annotation.ColorInt;
+import org.zeroone.support.appstyle.ZeroOnePalette;
 
 /**
  * Dual-variant visual engine for ZeroOne Gallery 2.0:
@@ -30,33 +30,21 @@ public final class ZeroOneGalleryStyleEngine {
     private ZeroOneGalleryStyleEngine() {}
 
     public static boolean isNight(Context context) {
-        int mask = context.getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK;
-        return mask == Configuration.UI_MODE_NIGHT_YES;
+        return ZeroOnePalette.isNight(context);
     }
 
     public static boolean isSoftDepth(Context context) {
         return ZeroOneGalleryPrefs.isSoftDepth(context);
     }
 
-    /**
-     * Pure black follows Settings > Dark theme > Pure black. That setting enables the
-     * black theme overlay, which turns system_neutral1_900 into #000000 for every app; an
-     * app-only switch could not reach the AOSP views that draw neutral1_900 directly.
-     */
+    /** Settings > Dark theme > Pure black (see ZeroOnePalette#isPureBlack). */
     public static boolean isAmoled(Context context) {
-        return isNight(context)
-                && context.getColor(android.R.color.system_neutral1_900) == Color.BLACK;
+        return ZeroOnePalette.isPureBlack(context);
     }
 
     /** Opens Settings > Dark theme, where Pure black is switched. */
     public static void openPureBlackSettings(Context context) {
-        try {
-            context.startActivity(new android.content.Intent(
-                    android.provider.Settings.ACTION_DARK_THEME_SETTINGS));
-        } catch (android.content.ActivityNotFoundException e) {
-            android.util.Log.w("ZeroOne", "No dark theme settings screen", e);
-        }
+        ZeroOnePalette.openPureBlackSettings(context);
     }
 
     public static float dp(Context context, float value) {
@@ -70,80 +58,62 @@ public final class ZeroOneGalleryStyleEngine {
 
     @ColorInt
     public static int windowBg(Context context) {
-        if (isAmoled(context)) return Color.BLACK;
-        return isNight(context)
-                ? getSysColor(context, android.R.color.system_neutral1_900, 0xFF111218)
-                : getSysColor(context, android.R.color.system_neutral1_10, 0xFFF6F7FC);
+        return ZeroOnePalette.canvas(context);
     }
 
     @ColorInt
     public static int surfaceLow(Context context) {
-        if (isAmoled(context)) return 0xFF101116;
-        return isNight(context)
-                ? getSysColor(context, android.R.color.system_neutral1_800, 0xFF1A1C25)
-                : Color.WHITE;
+        return ZeroOnePalette.surfaceLow(context);
     }
 
     @ColorInt
     public static int surfaceMid(Context context) {
-        if (isAmoled(context)) return 0xFF181A22;
-        return isNight(context)
-                ? blend(getSysColor(context, android.R.color.system_neutral1_800, 0xFF20232E),
-                        Color.WHITE, 0.06f)
-                : getSysColor(context, android.R.color.system_neutral1_50, 0xFFECEFF8);
+        return ZeroOnePalette.surfaceMid(context);
     }
 
     @ColorInt
     public static int primary(Context context) {
-        return isNight(context)
-                ? getSysColor(context, android.R.color.system_accent1_200, 0xFFC9B8FF)
-                : getSysColor(context, android.R.color.system_accent1_600, 0xFF5E3FD1);
+        return ZeroOnePalette.primary(context);
     }
 
     @ColorInt
     public static int onPrimary(Context context) {
-        return isNight(context)
-                ? getSysColor(context, android.R.color.system_accent1_800, 0xFF27145C)
-                : Color.WHITE;
+        return ZeroOnePalette.onPrimary(context);
     }
 
     @ColorInt
     public static int primaryContainer(Context context) {
-        return isNight(context)
-                ? getSysColor(context, android.R.color.system_accent1_700, 0xFF3F2B7A)
-                : getSysColor(context, android.R.color.system_accent1_100, 0xFFE8E0FF);
+        return ZeroOnePalette.primaryContainer(context);
     }
 
     @ColorInt
     public static int onPrimaryContainer(Context context) {
-        return isNight(context)
-                ? getSysColor(context, android.R.color.system_accent1_100, 0xFFEDE5FF)
-                : getSysColor(context, android.R.color.system_accent1_900, 0xFF220D66);
+        return ZeroOnePalette.onPrimaryContainer(context);
     }
 
     @ColorInt
     public static int textPrimary(Context context) {
-        return isNight(context) ? 0xFFF2F3F8 : 0xFF14161F;
+        return ZeroOnePalette.textPrimary(context);
     }
 
     @ColorInt
     public static int textSecondary(Context context) {
-        return isNight(context) ? 0xFFA6ABBE : 0xFF51576B;
+        return ZeroOnePalette.textSecondary(context);
     }
 
     @ColorInt
     public static int outlineColor(Context context) {
-        return isNight(context) ? 0x1AFFFFFF : 0x14121624;
+        return ZeroOnePalette.outline(context);
     }
 
     @ColorInt
     public static int successText(Context context) {
-        return isNight(context) ? 0xFF7CE8BE : 0xFF0C7A56;
+        return ZeroOnePalette.success(context);
     }
 
     @ColorInt
     public static int dangerText(Context context) {
-        return isNight(context) ? 0xFFFF7A82 : 0xFFC62828;
+        return ZeroOnePalette.danger(context);
     }
 
     public static void applyActivityChrome(Activity activity, boolean forceDark) {
@@ -336,16 +306,6 @@ public final class ZeroOneGalleryStyleEngine {
         mask.setCornerRadius(radius);
         return new RippleDrawable(ColorStateList.valueOf(rippleColor),
                 new LayerDrawable(new GradientDrawable[]{content}), mask);
-    }
-
-    @ColorInt
-    private static int getSysColor(Context ctx, int resId, @ColorInt int fallback) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return fallback;
-        try {
-            return ctx.getColor(resId);
-        } catch (Exception ignored) {
-            return fallback;
-        }
     }
 
     @ColorInt

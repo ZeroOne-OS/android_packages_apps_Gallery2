@@ -237,7 +237,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         mGridLayoutManager = new GridLayoutManager(this, ZeroOneGalleryPrefs.getGridColumns(this));
         mPhotosRecycler.setLayoutManager(mGridLayoutManager);
         mPhotosRecycler.setClipToPadding(false);
-        mPhotosRecycler.setPadding(dp(10), dp(4), dp(10), dp(96));
+        mPhotosRecycler.setPadding(dp(10), dp(4), dp(10), dp(16));
         mPhotoAdapter = new PhotoGridAdapter();
         mPhotosRecycler.setAdapter(mPhotoAdapter);
         contentStack.addView(mPhotosRecycler, new FrameLayout.LayoutParams(
@@ -253,10 +253,11 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
         // Tab 1: Albums Bento Scroll
         mAlbumsScroll = new ScrollView(this);
+        mAlbumsScroll.setClipToPadding(false);
         mAlbumsScroll.setVisibility(View.GONE);
         mAlbumsContainer = new LinearLayout(this);
         mAlbumsContainer.setOrientation(LinearLayout.VERTICAL);
-        mAlbumsContainer.setPadding(dp(14), dp(4), dp(14), dp(96));
+        mAlbumsContainer.setPadding(dp(14), dp(4), dp(14), dp(16));
         mAlbumsScroll.addView(mAlbumsContainer, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         contentStack.addView(mAlbumsScroll, new FrameLayout.LayoutParams(
@@ -264,10 +265,11 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
         // Tab 2: Utilities & Vault Scroll
         mUtilsScroll = new ScrollView(this);
+        mUtilsScroll.setClipToPadding(false);
         mUtilsScroll.setVisibility(View.GONE);
         mUtilsContainer = new LinearLayout(this);
         mUtilsContainer.setOrientation(LinearLayout.VERTICAL);
-        mUtilsContainer.setPadding(dp(14), dp(4), dp(14), dp(96));
+        mUtilsContainer.setPadding(dp(14), dp(4), dp(14), dp(16));
         mUtilsScroll.addView(mUtilsContainer, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         contentStack.addView(mUtilsScroll, new FrameLayout.LayoutParams(
@@ -314,6 +316,14 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                     Gravity.BOTTOM);
             dockLp.setMargins(dp(14), 0, dp(14), dp(16));
             mRoot.addView(dockRow, dockLp);
+
+            // Clear the dock by its real height (incl. margin and nav bar), not a fixed 96dp.
+            org.zeroone.support.appstyle.ZeroOneDockInsets.keepClearOfDock(
+                    mPhotosRecycler, dockRow, dp(16), 12f);
+            org.zeroone.support.appstyle.ZeroOneDockInsets.keepClearOfDock(
+                    mAlbumsScroll, dockRow, 0, 12f);
+            org.zeroone.support.appstyle.ZeroOneDockInsets.keepClearOfDock(
+                    mUtilsScroll, dockRow, 0, 12f);
         }
 
         setContentView(mRoot);

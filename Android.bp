@@ -11,6 +11,7 @@ android_app {
     name: "ZeroOneGallery",
 
     static_libs: [
+        "ZeroOneAppStyle",
         "com.google.android.material_material",
         "androidx.annotation_annotation",
         "androidx.appcompat_appcompat",
