@@ -65,6 +65,8 @@
     <string name="zo_restore_all">Pulihkan Semua</string>
 
     <string name="zo_amoled_title">AMOLED Hitam Pekat</string>
+    <string name="zo_soft_depth_title">Gaya Soft Depth</string>
+    <string name="zo_soft_depth_summary">Permukaan timbul dengan bayangan lembut, bukan Material 3 Expressive yang datar</string>
     <string name="zo_amoled_summary">Mengikuti Setelan › Tema gelap › Hitam</string>
 
     <string name="zo_studio_title">ZeroOne Studio</string>

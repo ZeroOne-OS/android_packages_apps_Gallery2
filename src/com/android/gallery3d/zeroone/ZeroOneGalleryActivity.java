@@ -83,7 +83,6 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private TextView mHeaderTitle;
     private TextView mDensityBtn;
     private TextView mVaultQuickBtn;
-    private TextView mStylePill;
 
     private HorizontalScrollView mChipScroller;
     private LinearLayout mChipRow;
@@ -192,21 +191,6 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         vLp.setMarginEnd(dp(6));
         mTopBar.addView(mVaultQuickBtn, vLp);
 
-        mStylePill = new TextView(this);
-        mStylePill.setTextSize(11.5f);
-        mStylePill.setTypeface(null, android.graphics.Typeface.BOLD);
-        mStylePill.setGravity(Gravity.CENTER);
-        mStylePill.setPadding(dp(12), dp(7), dp(12), dp(7));
-        mStylePill.setOnClickListener(v -> {
-            ZeroOneGalleryPrefs.toggleUiStyle(this);
-            applySurfaces();
-            Toast.makeText(this,
-                    ZeroOneGalleryPrefs.isSoftDepth(this)
-                            ? R.string.zo_style_soft_depth : R.string.zo_style_expressive,
-                    Toast.LENGTH_SHORT).show();
-        });
-        mTopBar.addView(mStylePill, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)));
         column.addView(mTopBar);
 
         // Smart Filter Chips
@@ -389,9 +373,6 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         ZeroOneGalleryStyleEngine.applyPillSurface(mVaultQuickBtn, false);
         mVaultQuickBtn.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
 
-        mStylePill.setText(ZeroOneGalleryPrefs.isSoftDepth(this) ? "◈ Soft" : "✦ M3");
-        ZeroOneGalleryStyleEngine.applyPillSurface(mStylePill, true);
-        mStylePill.setTextColor(ZeroOneGalleryStyleEngine.onPrimaryContainer(this));
 
         updateChipStyles();
         updateDockStyles();
@@ -791,7 +772,21 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                         ZeroOneMediaStore.createTrashIntent(this, mCleanup.trashedUris, false))),
                 utilCardLp());
 
-        // 6. AMOLED Pure Black: the system setting (Settings > Dark theme > Pure black). The
+        // 6. UI style (moved here from the header pill).
+        mUtilsContainer.addView(buildSwitchCard(
+                getString(R.string.zo_soft_depth_title),
+                getString(R.string.zo_soft_depth_summary),
+                ZeroOneGalleryPrefs.isSoftDepth(this),
+                (btn, checked) -> {
+                    if (checked != ZeroOneGalleryPrefs.isSoftDepth(this)) {
+                        ZeroOneGalleryPrefs.toggleUiStyle(this);
+                    }
+                    applySurfaces();
+                    mUtilsContainer.post(this::renderUtilities);
+                }),
+                utilCardLp());
+
+        // 7. AMOLED Pure Black: the system setting (Settings > Dark theme > Pure black). The
         // switch only shows its state; the card opens that screen.
         View pureBlackCard = buildSwitchCard(
                 getString(R.string.zo_amoled_title),

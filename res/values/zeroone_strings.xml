@@ -65,6 +65,8 @@
     <string name="zo_restore_all">Restore All</string>
 
     <string name="zo_amoled_title">AMOLED Pure Black</string>
+    <string name="zo_soft_depth_title">Soft Depth style</string>
+    <string name="zo_soft_depth_summary">Raised, softly shaded surfaces instead of flat Material 3 Expressive</string>
     <string name="zo_amoled_summary">Follows Settings › Dark theme › Pure black</string>
 
     <string name="zo_studio_title">ZeroOne Studio</string>
