@@ -79,4 +79,8 @@
     <string name="zo_studio_exposure">Eksposur</string>
     <string name="zo_studio_contrast">Kontras</string>
     <string name="zo_studio_saturation">Saturasi</string>
+    <string name="zo_selected_count">%1$d dipilih</string>
+    <string name="zo_select_all">Pilih semua</string>
+    <string name="zo_select_none">Batal pilih semua</string>
+    <string name="zo_action_done">Selesai</string>
 </resources>

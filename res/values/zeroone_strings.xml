@@ -79,4 +79,8 @@
     <string name="zo_studio_exposure">Exposure</string>
     <string name="zo_studio_contrast">Contrast</string>
     <string name="zo_studio_saturation">Saturation</string>
+    <string name="zo_selected_count">%1$d selected</string>
+    <string name="zo_select_all">Select all</string>
+    <string name="zo_select_none">Select none</string>
+    <string name="zo_action_done">Done</string>
 </resources>

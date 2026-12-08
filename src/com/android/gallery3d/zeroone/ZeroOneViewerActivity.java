@@ -83,6 +83,8 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     private VideoView mVideoView;
     private TextView mMetaPill;
     private TextView mFavBtn;
+    private TextView mPrevBtn;
+    private TextView mNextBtn;
     private TextView mEditBtn;
     private LinearLayout mExifSheet;
     private TextView mExifTitle;
@@ -217,6 +219,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         // Prev / Next Floating Arrows (when browsing multiple items)
         if (mUris.size() > 1) {
             TextView prev = buildTopPill("‹");
+            mPrevBtn = prev;
             prev.setOnClickListener(v -> step(-1));
             FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams(
                     dp(38), dp(38), Gravity.START | Gravity.CENTER_VERTICAL);
@@ -224,6 +227,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
             root.addView(prev, pLp);
 
             TextView next = buildTopPill("›");
+            mNextBtn = next;
             next.setOnClickListener(v -> step(1));
             FrameLayout.LayoutParams nLp = new FrameLayout.LayoutParams(
                     dp(38), dp(38), Gravity.END | Gravity.CENTER_VERTICAL);
@@ -500,8 +504,60 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
             mIsFavs[mIndex] = !mIsFavs[mIndex];
             mFavBtn.setTextColor(mIsFavs[mIndex] ? 0xFFFF6B81 : Color.WHITE);
         } else if (requestCode == REQ_TRASH || requestCode == REQ_VAULT_TRASH) {
-            finish();
+            removeCurrentAndShowNext();
         }
+    }
+
+    /**
+     * Drops the item that was just trashed or moved to the vault and shows the one after it
+     * (or the one before, when it was the last). Closes the viewer only when nothing is left.
+     */
+    private void removeCurrentAndShowNext() {
+        int removed = mIndex;
+        if (mUris == null || removed < 0 || removed >= mUris.size() || mUris.size() <= 1) {
+            finish();
+            return;
+        }
+        mUris.remove(removed);
+        if (mNames != null && removed < mNames.size()) mNames.remove(removed);
+        if (mMimes != null && removed < mMimes.size()) mMimes.remove(removed);
+        mIsVideos = removeAt(mIsVideos, removed);
+        mIsFavs = removeAt(mIsFavs, removed);
+        mSizes = removeAt(mSizes, removed);
+        mWidths = removeAt(mWidths, removed);
+        mHeights = removeAt(mHeights, removed);
+
+        if (mVideoView.isPlaying()) mVideoView.stopPlayback();
+        mIndex = Math.min(removed, mUris.size() - 1);
+        if (mUris.size() <= 1) {
+            if (mPrevBtn != null) mPrevBtn.setVisibility(View.GONE);
+            if (mNextBtn != null) mNextBtn.setVisibility(View.GONE);
+        }
+        bindCurrent();
+    }
+
+    private static boolean[] removeAt(boolean[] src, int index) {
+        if (src == null || index < 0 || index >= src.length) return src;
+        boolean[] out = new boolean[src.length - 1];
+        System.arraycopy(src, 0, out, 0, index);
+        System.arraycopy(src, index + 1, out, index, src.length - index - 1);
+        return out;
+    }
+
+    private static long[] removeAt(long[] src, int index) {
+        if (src == null || index < 0 || index >= src.length) return src;
+        long[] out = new long[src.length - 1];
+        System.arraycopy(src, 0, out, 0, index);
+        System.arraycopy(src, index + 1, out, index, src.length - index - 1);
+        return out;
+    }
+
+    private static int[] removeAt(int[] src, int index) {
+        if (src == null || index < 0 || index >= src.length) return src;
+        int[] out = new int[src.length - 1];
+        System.arraycopy(src, 0, out, 0, index);
+        System.arraycopy(src, index + 1, out, index, src.length - index - 1);
+        return out;
     }
 
     private TextView buildTopPill(String text) {
