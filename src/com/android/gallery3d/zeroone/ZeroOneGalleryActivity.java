@@ -23,6 +23,7 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -50,6 +51,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.zeroone.support.appstyle.ZeroOneTabSwipe;
 
 /**
  * ZeroOne Gallery 2.0 main launcher & picker activity:
@@ -104,11 +106,24 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private TextView mNavAlbums;
     private TextView mNavUtilities;
     private TextView mCameraFab;
+    private ZeroOneTabSwipe mTabSwipe;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         setTheme(R.style.Theme_ZeroOneGallery);
         super.onCreate(savedInstanceState);
+        mTabSwipe = new ZeroOneTabSwipe(this,
+            new ZeroOneTabSwipe.Callback() {
+                @Override
+                public boolean isSwipeEnabled() {
+                    return canSwipeTabs();
+                }
+
+                @Override
+                public boolean onSwipe(int direction) {
+                    return selectAdjacentTab(direction);
+                }
+            });
 
         Intent intent = getIntent();
         String action = intent != null ? intent.getAction() : null;
@@ -125,6 +140,44 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         buildUi();
         applySurfaces();
         ensurePermissionsAndLoad();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (mTabSwipe != null && mTabSwipe.onDispatchTouchEvent(ev)) {
+            return true;
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    /** Tabs follow a swipe only with the dock shown (not when picking media for another app). */
+    private boolean canSwipeTabs() {
+        if (mPickerMode) {
+            return false;
+        } else if (mBottomDockCapsule == null
+                || mBottomDockCapsule.getVisibility() != View.VISIBLE) {
+            return false;
+        } else {
+            return !isFinishing() && !isDestroyed();
+        }
+    }
+
+    /**
+     * Moves to the Photos, Albums or Utilities tab next to the current one.
+     *
+     * @param direction +1 for the next tab, -1 for the previous one
+     * @return whether the tab changed
+     */
+    private boolean selectAdjacentTab(int direction) {
+        if (direction != 1 && direction != -1) {
+            return false;
+        }
+        int target = mActiveTab + direction;
+        if (target < 0 || target > 2) {
+            return false;
+        }
+        switchTab(target);
+        return true;
     }
 
     @Override
