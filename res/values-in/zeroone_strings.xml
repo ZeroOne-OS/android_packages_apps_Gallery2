@@ -65,7 +65,7 @@
     <string name="zo_restore_all">Pulihkan Semua</string>
 
     <string name="zo_amoled_title">AMOLED Hitam Pekat</string>
-    <string name="zo_amoled_summary">Gunakan kanvas #000000 penuh pada Mode Gelap</string>
+    <string name="zo_amoled_summary">Mengikuti Setelan › Tema gelap › Hitam</string>
 
     <string name="zo_studio_title">ZeroOne Studio</string>
     <string name="zo_studio_save">Simpan Salinan</string>

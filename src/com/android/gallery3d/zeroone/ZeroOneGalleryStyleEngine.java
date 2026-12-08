@@ -39,8 +39,24 @@ public final class ZeroOneGalleryStyleEngine {
         return ZeroOneGalleryPrefs.isSoftDepth(context);
     }
 
+    /**
+     * Pure black follows Settings > Dark theme > Pure black. That setting enables the
+     * black theme overlay, which turns system_neutral1_900 into #000000 for every app; an
+     * app-only switch could not reach the AOSP views that draw neutral1_900 directly.
+     */
     public static boolean isAmoled(Context context) {
-        return isNight(context) && ZeroOneGalleryPrefs.isAmoledDark(context);
+        return isNight(context)
+                && context.getColor(android.R.color.system_neutral1_900) == Color.BLACK;
+    }
+
+    /** Opens Settings > Dark theme, where Pure black is switched. */
+    public static void openPureBlackSettings(Context context) {
+        try {
+            context.startActivity(new android.content.Intent(
+                    android.provider.Settings.ACTION_DARK_THEME_SETTINGS));
+        } catch (android.content.ActivityNotFoundException e) {
+            android.util.Log.w("ZeroOne", "No dark theme settings screen", e);
+        }
     }
 
     public static float dp(Context context, float value) {

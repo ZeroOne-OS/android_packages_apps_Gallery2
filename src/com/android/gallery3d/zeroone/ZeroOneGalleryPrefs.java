@@ -23,7 +23,6 @@ public final class ZeroOneGalleryPrefs {
     public static final int STYLE_SOFT_DEPTH = 1;
 
     private static final String KEY_UI_STYLE = "ui_style";
-    private static final String KEY_AMOLED_DARK = "amoled_dark";
     private static final String KEY_GRID_COLS = "grid_cols";
     private static final String KEY_PRIVACY_STRIP = "privacy_strip_exif";
     private static final String KEY_PINNED_ALBUMS = "pinned_albums";
@@ -48,14 +47,6 @@ public final class ZeroOneGalleryPrefs {
         int next = isSoftDepth(context) ? STYLE_EXPRESSIVE : STYLE_SOFT_DEPTH;
         prefs(context).edit().putInt(KEY_UI_STYLE, next).apply();
         return next;
-    }
-
-    public static boolean isAmoledDark(Context context) {
-        return prefs(context).getBoolean(KEY_AMOLED_DARK, false);
-    }
-
-    public static void setAmoledDark(Context context, boolean enabled) {
-        prefs(context).edit().putBoolean(KEY_AMOLED_DARK, enabled).apply();
     }
 
     public static int getGridColumns(Context context) {

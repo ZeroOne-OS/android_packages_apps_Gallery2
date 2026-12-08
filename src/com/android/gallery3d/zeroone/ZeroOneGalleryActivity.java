@@ -791,16 +791,20 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                         ZeroOneMediaStore.createTrashIntent(this, mCleanup.trashedUris, false))),
                 utilCardLp());
 
-        // 6. AMOLED Pure Black Toggle
-        mUtilsContainer.addView(buildSwitchCard(
+        // 6. AMOLED Pure Black: the system setting (Settings > Dark theme > Pure black). The
+        // switch only shows its state; the card opens that screen.
+        View pureBlackCard = buildSwitchCard(
                 getString(R.string.zo_amoled_title),
                 getString(R.string.zo_amoled_summary),
-                ZeroOneGalleryPrefs.isAmoledDark(this),
-                (btn, checked) -> {
-                    ZeroOneGalleryPrefs.setAmoledDark(this, checked);
-                    applySurfaces();
-                }),
-                utilCardLp());
+                ZeroOneGalleryStyleEngine.isAmoled(this),
+                null);
+        View pureBlackSwitch = ((ViewGroup) pureBlackCard).getChildAt(
+                ((ViewGroup) pureBlackCard).getChildCount() - 1);
+        pureBlackSwitch.setClickable(false);
+        pureBlackSwitch.setFocusable(false);
+        pureBlackCard.setOnClickListener(
+                v -> ZeroOneGalleryStyleEngine.openPureBlackSettings(this));
+        mUtilsContainer.addView(pureBlackCard, utilCardLp());
     }
 
     private View buildSwitchCard(
