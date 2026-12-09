@@ -176,12 +176,15 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         return super.dispatchTouchEvent(ev);
     }
 
-    /** Tabs follow a swipe only with the dock shown (not when picking media for another app). */
+    /**
+     * A swipe on the Photos grid moves between the category chips at the top (All, Favorites,
+     * Videos, ...). Off on Albums and Utilities, and while selecting photos.
+     */
     private boolean canSwipeTabs() {
-        if (mPickerMode || mSelectionMode) {
+        if (mSelectionMode || mActiveTab != 0) {
             return false;
-        } else if (mBottomDockCapsule == null
-                || mBottomDockCapsule.getVisibility() != View.VISIBLE) {
+        } else if (mChipScroller == null || mChipScroller.getVisibility() != View.VISIBLE
+                || mFilterChipViews.isEmpty()) {
             return false;
         } else {
             return !isFinishing() && !isDestroyed();
@@ -189,20 +192,39 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     }
 
     /**
-     * Moves to the Photos, Albums or Utilities tab next to the current one.
+     * Moves to the category chip next to the current one. From an album (which has no chip),
+     * a swipe to the next category goes to All.
      *
-     * @param direction +1 for the next tab, -1 for the previous one
-     * @return whether the tab changed
+     * @param direction +1 for the next category, -1 for the previous one
+     * @return whether the category changed
      */
     private boolean selectAdjacentTab(int direction) {
         if (direction != 1 && direction != -1) {
             return false;
         }
-        int target = mActiveTab + direction;
-        if (target < 0 || target > 2) {
+        int current = -1;
+        for (int i = 0; i < mFilterChipViews.size(); i++) {
+            if (mActiveFilter.equals(mFilterChipViews.get(i).getTag())) {
+                current = i;
+                break;
+            }
+        }
+        int target = current < 0 ? (direction == 1 ? 0 : -1) : current + direction;
+        if (target < 0 || target >= mFilterChipViews.size()) {
             return false;
         }
-        switchTab(target);
+        TextView chip = mFilterChipViews.get(target);
+        Object tag = chip.getTag();
+        if (!(tag instanceof String)) {
+            return false;
+        }
+        mActiveFilter = (String) tag;
+        applyFilterAndRefresh();
+        updateChipStyles();
+        mPhotosRecycler.scrollToPosition(0);
+        // Keep the new chip in view when the row is wider than the screen.
+        mChipScroller.post(() -> mChipScroller.smoothScrollTo(
+                Math.max(0, chip.getLeft() - dp(14)), 0));
         return true;
     }
 
