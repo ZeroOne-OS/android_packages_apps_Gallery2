@@ -1284,7 +1284,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                 streams.add(stream != null ? stream : m.uri);
                 if (m.isVideo) anyVideo = true; else anyImage = true;
             }
-            String type = anyImage && anyVideo ? "*/*" : (anyVideo ? "video/*" : "image/*");
+            final boolean hasImage = anyImage;
+            String type = hasImage && anyVideo ? "*/*" : (anyVideo ? "video/*" : "image/*");
             mMain.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 Intent send;
@@ -1298,7 +1299,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                 send.setType(type);
                 send.setClipData(buildClipData(streams));
                 send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                if (anyImage && ZeroOneGalleryPrefs.isPrivacyStripEnabled(this)) {
+                if (hasImage && ZeroOneGalleryPrefs.isPrivacyStripEnabled(this)) {
                     Toast.makeText(this, R.string.zo_privacy_share_toast,
                             Toast.LENGTH_SHORT).show();
                 }
