@@ -60,6 +60,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     public static final String EXTRA_INDEX = "zo_index";
     public static final String EXTRA_DISPLAY_NAME = "zo_display_name";
     public static final String EXTRA_FROM_VAULT = "zo_from_vault";
+    static final String EXTRA_GRID_THUMB_SIZE = "zo_grid_thumb_size";
 
     private static final int REQ_TRASH = 7101;
     private static final int REQ_FAV = 7102;
@@ -78,6 +79,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     private int[] mHeights;
     private int mIndex = 0;
     private boolean mFromVault = false;
+    private int mGridThumbSize;
 
     private final SparseArray<MediaPage> mPages = new SparseArray<>();
     private ViewPager mPager;
@@ -127,6 +129,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
 
     private void parseIntent(Intent intent) {
         if (intent == null) return;
+        mGridThumbSize = intent.getIntExtra(EXTRA_GRID_THUMB_SIZE, 0);
         mFromVault = intent.getBooleanExtra(EXTRA_FROM_VAULT, false);
         ArrayList<String> list = intent.getStringArrayListExtra(EXTRA_URIS);
         if (list != null && !list.isEmpty()) {
@@ -445,6 +448,10 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
                 page.container.addView(page.image, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 Uri uri = Uri.parse(mUris.get(position));
+                if (mGridThumbSize > 0) {
+                    Bitmap preview = ZeroOneMediaStore.getCachedThumbnail(uri, mGridThumbSize);
+                    if (preview != null) page.image.setPhotoBitmap(preview);
+                }
                 page.decode = mExec.submit(() -> loadPhoto(page, position, uri));
             }
             parent.addView(page.container);
@@ -484,8 +491,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         Bitmap result = photo;
         mMain.post(() -> {
             if (mPages.get(position) == page) {
-                page.image.setImageBitmap(result);
-                page.image.resetZoom();
+                page.image.setPhotoBitmap(result);
             } else {
                 result.recycle();
             }

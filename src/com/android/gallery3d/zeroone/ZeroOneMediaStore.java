@@ -85,6 +85,14 @@ public final class ZeroOneMediaStore {
     }
 
     public static List<MediaItem> queryAllMedia(Context context) {
+        return queryMedia(context, 0);
+    }
+
+    static List<MediaItem> queryRecentMedia(Context context, int limit) {
+        return queryMedia(context, limit);
+    }
+
+    private static List<MediaItem> queryMedia(Context context, int limit) {
         List<MediaItem> items = new ArrayList<>();
         ContentResolver cr = context.getContentResolver();
         Uri collection = MediaStore.Files.getContentUri("external");
@@ -111,11 +119,18 @@ public final class ZeroOneMediaStore {
         String selection = MediaStore.Files.FileColumns.MEDIA_TYPE + " IN ("
                 + MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE + ","
                 + MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO + ")";
-        String sortOrder = "COALESCE(" + MediaStore.Files.FileColumns.DATE_TAKEN + ", "
-                + MediaStore.Files.FileColumns.DATE_ADDED + " * 1000) DESC";
+        String sortOrder = "COALESCE(NULLIF(" + MediaStore.Files.FileColumns.DATE_TAKEN
+                + ", 0), " + MediaStore.Files.FileColumns.DATE_ADDED + " * 1000) DESC, "
+                + MediaStore.Files.FileColumns._ID + " DESC";
+        Bundle query = new Bundle();
+        query.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection);
+        query.putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, sortOrder);
+        if (limit > 0) query.putString(ContentResolver.QUERY_ARG_SQL_LIMIT, String.valueOf(limit));
 
-        try (Cursor c = cr.query(collection, cols.toArray(new String[0]),
-                selection, null, sortOrder)) {
+        String[] projection = cols.toArray(new String[0]);
+        try (Cursor c = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? cr.query(collection, projection, query, null)
+                : cr.query(collection, projection, selection, null, sortOrder)) {
             if (c == null) return items;
             int idxId = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID);
             int idxType = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE);
@@ -134,7 +149,7 @@ public final class ZeroOneMediaStore {
             int idxFav = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                     ? c.getColumnIndex(MediaStore.Files.FileColumns.IS_FAVORITE) : -1;
 
-            while (c.moveToNext()) {
+            while ((limit <= 0 || items.size() < limit) && c.moveToNext()) {
                 MediaItem m = new MediaItem();
                 m.id = c.getLong(idxId);
                 int mediaType = c.getInt(idxType);
@@ -274,11 +289,16 @@ public final class ZeroOneMediaStore {
         return r;
     }
 
+    static Bitmap getCachedThumbnail(Uri uri, int targetPx) {
+        if (uri == null) return null;
+        Bitmap cached = sThumbCache.get(uri + "@" + targetPx);
+        return cached != null && !cached.isRecycled() ? cached : null;
+    }
+
     public static Bitmap loadThumbnailSync(Context context, Uri uri, int targetPx) {
         if (uri == null) return null;
-        String key = uri.toString() + "@" + targetPx;
-        Bitmap cached = sThumbCache.get(key);
-        if (cached != null && !cached.isRecycled()) return cached;
+        Bitmap cached = getCachedThumbnail(uri, targetPx);
+        if (cached != null) return cached;
 
         Bitmap bmp = null;
         try {
@@ -293,7 +313,7 @@ public final class ZeroOneMediaStore {
             bmp = decodeSampledBitmap(context, uri, targetPx);
         }
         if (bmp != null) {
-            sThumbCache.put(key, bmp);
+            sThumbCache.put(uri + "@" + targetPx, bmp);
         }
         return bmp;
     }

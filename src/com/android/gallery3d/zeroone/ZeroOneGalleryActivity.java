@@ -7,6 +7,7 @@ package com.android.gallery3d.zeroone;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.app.PendingIntent;
 import android.content.ClipData;
 import android.content.Intent;
@@ -15,6 +16,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Outline;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -57,6 +59,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.zeroone.support.appstyle.ZeroOneTabSwipe;
 
 /**
@@ -70,6 +73,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
     private static final int REQ_MEDIA_PERMS = 7001;
     private static final int REQ_MEDIASTORE_ACTION = 7002;
+    private static final int INITIAL_MEDIA_LIMIT = 48;
 
     private final ExecutorService mLoadExec = Executors.newSingleThreadExecutor();
     private final ExecutorService mThumbExec = Executors.newFixedThreadPool(4);
@@ -79,6 +83,9 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private int mActiveTab = 0; // 0=Photos, 1=Albums, 2=Utilities
     private String mActiveFilter = "all";
     private boolean mVaultUnlocked = false;
+    private boolean mMediaLoaded;
+    private volatile int mMediaLoadGeneration;
+    private Future<?> mMediaLoad;
 
     private final List<ZeroOneMediaStore.MediaItem> mAllMedia = new ArrayList<>();
     private final List<ZeroOneMediaStore.MediaItem> mFilteredMedia = new ArrayList<>();
@@ -231,6 +238,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (mRoot == null) return;
         applySurfaces();
         if (hasMediaPermission()) {
             reloadMedia();
@@ -456,7 +464,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         if (tab != 0) exitSelectionMode();
         mActiveTab = tab;
         mPhotosRecycler.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
-        mEmptyText.setVisibility((tab == 0 && mFilteredMedia.isEmpty()) ? View.VISIBLE : View.GONE);
+        mEmptyText.setVisibility(tab == 0 && mMediaLoaded && mFilteredMedia.isEmpty()
+                ? View.VISIBLE : View.GONE);
         mChipScroller.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
         mDensityBtn.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
         mAlbumsScroll.setVisibility(tab == 1 ? View.VISIBLE : View.GONE);
@@ -545,10 +554,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     }
 
     private void ensurePermissionsAndLoad() {
-        if (hasMediaPermission()) {
-            reloadMedia();
-            return;
-        }
+        if (hasMediaPermission()) return;
         String[] perms = useGranularMediaPermissions()
                 ? new String[]{
                         Manifest.permission.READ_MEDIA_IMAGES,
@@ -570,8 +576,26 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     }
 
     private void reloadMedia() {
-        mLoadExec.execute(() -> {
-            List<ZeroOneMediaStore.MediaItem> all = ZeroOneMediaStore.queryAllMedia(this);
+        if (mMediaLoad != null) mMediaLoad.cancel(false);
+        int generation = ++mMediaLoadGeneration;
+        boolean loadPreview = !mMediaLoaded && mAllMedia.isEmpty();
+        mMediaLoad = mLoadExec.submit(() -> {
+            List<ZeroOneMediaStore.MediaItem> recent = loadPreview
+                    ? ZeroOneMediaStore.queryRecentMedia(this, INITIAL_MEDIA_LIMIT) : null;
+            if (generation != mMediaLoadGeneration) return;
+            if (recent != null && recent.size() >= INITIAL_MEDIA_LIMIT) {
+                mMain.post(() -> {
+                    if (isCurrentMediaLoad(generation)) publishMedia(recent, false);
+                });
+            }
+            List<ZeroOneMediaStore.MediaItem> all = recent != null && !recent.isEmpty()
+                    && recent.size() < INITIAL_MEDIA_LIMIT
+                    ? recent : ZeroOneMediaStore.queryAllMedia(this);
+            if (generation != mMediaLoadGeneration) return;
+            mMain.post(() -> {
+                if (isCurrentMediaLoad(generation)) publishMedia(all, true);
+            });
+
             List<ZeroOneMediaStore.AlbumSummary> albums =
                     ZeroOneMediaStore.buildAlbums(this, all);
             ZeroOneMediaStore.CleanupReport report =
@@ -579,18 +603,45 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             List<File> vault = ZeroOneVaultManager.listVaultFiles(this);
 
             mMain.post(() -> {
-                mAllMedia.clear();
-                mAllMedia.addAll(all);
+                if (!isCurrentMediaLoad(generation)) return;
                 mAlbums.clear();
                 mAlbums.addAll(albums);
                 mCleanup = report;
                 mVaultFiles.clear();
                 mVaultFiles.addAll(vault);
-                applyFilterAndRefresh();
                 if (mActiveTab == 1) renderAlbums();
                 if (mActiveTab == 2) renderUtilities();
             });
         });
+    }
+
+    private boolean isCurrentMediaLoad(int generation) {
+        return generation == mMediaLoadGeneration && !isFinishing() && !isDestroyed();
+    }
+
+    private void publishMedia(List<ZeroOneMediaStore.MediaItem> media, boolean complete) {
+        int position = mGridLayoutManager.findFirstVisibleItemPosition();
+        View anchor = position >= 0 && mPhotosRecycler.canScrollVertically(-1)
+                ? mGridLayoutManager.findViewByPosition(position) : null;
+        Uri anchorUri = anchor != null && position < mFilteredMedia.size()
+                ? mFilteredMedia.get(position).uri : null;
+        Rect anchorBounds = new Rect();
+        if (anchor != null) mGridLayoutManager.getDecoratedBoundsWithMargins(anchor, anchorBounds);
+        mMediaLoaded = complete;
+        mAllMedia.clear();
+        mAllMedia.addAll(media);
+        applyFilterAndRefresh();
+        if (anchorUri != null && !mFilteredMedia.isEmpty()) {
+            int nextPosition = Math.min(position, mFilteredMedia.size() - 1);
+            for (int i = 0; i < mFilteredMedia.size(); i++) {
+                if (anchorUri.equals(mFilteredMedia.get(i).uri)) {
+                    nextPosition = i;
+                    break;
+                }
+            }
+            mGridLayoutManager.scrollToPositionWithOffset(nextPosition,
+                    anchorBounds.top - mPhotosRecycler.getPaddingTop());
+        }
     }
 
     private void applyFilterAndRefresh() {
@@ -614,10 +665,12 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         pruneSelection();
         mPhotoAdapter.notifyDataSetChanged();
         if (mActiveTab == 0 && mSelectionMode) {
-            mEmptyText.setVisibility(mFilteredMedia.isEmpty() ? View.VISIBLE : View.GONE);
+            mEmptyText.setVisibility(mMediaLoaded && mFilteredMedia.isEmpty()
+                    ? View.VISIBLE : View.GONE);
             updateSelectionTitle();
         } else if (mActiveTab == 0) {
-            mEmptyText.setVisibility(mFilteredMedia.isEmpty() ? View.VISIBLE : View.GONE);
+            mEmptyText.setVisibility(mMediaLoaded && mFilteredMedia.isEmpty()
+                    ? View.VISIBLE : View.GONE);
             mHeaderTitle.setText(mActiveFilter.startsWith("album:")
                     ? mActiveFilter.substring(6)
                     : (mPickerMode ? getString(R.string.zo_pick_media)
@@ -1042,7 +1095,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         }
     }
 
-    private void openViewerAt(int position) {
+    private void openViewerAt(int position, ImageView thumbnail) {
         if (position < 0 || position >= mFilteredMedia.size()) return;
         ZeroOneMediaStore.MediaItem item = mFilteredMedia.get(position);
         if (mPickerMode) {
@@ -1089,7 +1142,17 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         viewer.putExtra(ZeroOneViewerActivity.EXTRA_WIDTHS, widths);
         viewer.putExtra(ZeroOneViewerActivity.EXTRA_HEIGHTS, heights);
         viewer.putExtra(ZeroOneViewerActivity.EXTRA_INDEX, position - start);
-        startActivity(viewer);
+        Rect visibleBounds = new Rect();
+        if (!item.isVideo && thumbnail.getDrawable() != null
+                && thumbnail.getLocalVisibleRect(visibleBounds)) {
+            viewer.putExtra(ZeroOneViewerActivity.EXTRA_GRID_THUMB_SIZE, dp(140));
+            ActivityOptions transition = ActivityOptions.makeScaleUpAnimation(thumbnail,
+                    visibleBounds.left, visibleBounds.top,
+                    visibleBounds.width(), visibleBounds.height());
+            startActivity(viewer, transition.toBundle());
+        } else {
+            startActivity(viewer);
+        }
     }
 
     // ---- Multi-select -------------------------------------------------------------------------
@@ -1384,6 +1447,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             final TextView fav;
             final TextView check;
             Uri boundUri;
+            Future<?> thumbnailLoad;
 
             VH(FrameLayout root, ImageView img, TextView b, TextView f, TextView c) {
                 super(root);
@@ -1473,8 +1537,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         @Override
         public void onBindViewHolder(@NonNull VH h, int position) {
             ZeroOneMediaStore.MediaItem item = mFilteredMedia.get(position);
+            if (h.thumbnailLoad != null) h.thumbnailLoad.cancel(false);
             h.boundUri = item.uri;
-            h.thumb.setImageBitmap(null);
             h.thumb.setBackgroundColor(
                     ZeroOneGalleryStyleEngine.surfaceMid(ZeroOneGalleryActivity.this));
 
@@ -1491,17 +1555,19 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
             final Uri targetUri = item.uri;
             final int thumbPx = dp(140);
-            mThumbExec.execute(() -> {
-                Bitmap bmp = ZeroOneMediaStore.loadThumbnailSync(
-                        ZeroOneGalleryActivity.this, targetUri, thumbPx);
-                if (bmp != null) {
-                    mMain.post(() -> {
-                        if (targetUri.equals(h.boundUri)) {
-                            h.thumb.setImageBitmap(bmp);
-                        }
-                    });
-                }
-            });
+            Bitmap cached = ZeroOneMediaStore.getCachedThumbnail(targetUri, thumbPx);
+            h.thumb.setImageBitmap(cached);
+            if (cached == null) {
+                h.thumbnailLoad = mThumbExec.submit(() -> {
+                    Bitmap bmp = ZeroOneMediaStore.loadThumbnailSync(
+                            ZeroOneGalleryActivity.this, targetUri, thumbPx);
+                    if (bmp != null) {
+                        mMain.post(() -> {
+                            if (targetUri.equals(h.boundUri)) h.thumb.setImageBitmap(bmp);
+                        });
+                    }
+                });
+            }
 
             bindSelectionState(h, item.uri);
             h.box.setOnClickListener(v -> {
@@ -1510,7 +1576,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                 if (mSelectionMode) {
                     toggleSelection(pos);
                 } else {
-                    openViewerAt(pos);
+                    openViewerAt(pos, h.thumb);
                 }
             });
             h.box.setOnLongClickListener(v -> {
@@ -1524,6 +1590,13 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                 toggleSelection(pos);
                 return true;
             });
+        }
+
+        @Override
+        public void onViewRecycled(@NonNull VH holder) {
+            if (holder.thumbnailLoad != null) holder.thumbnailLoad.cancel(false);
+            holder.boundUri = null;
+            super.onViewRecycled(holder);
         }
 
         @Override

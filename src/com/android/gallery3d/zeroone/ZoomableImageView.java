@@ -7,6 +7,7 @@ package com.android.gallery3d.zeroone;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.graphics.drawable.Drawable;
 import android.view.GestureDetector;
@@ -94,17 +95,41 @@ final class ZoomableImageView extends ImageView {
         resetZoom();
     }
 
+    void setPhotoBitmap(Bitmap bitmap) {
+        Drawable previous = getDrawable();
+        if (previous == null || mFitScale == 0f || mZoom == 1f) {
+            setImageBitmap(bitmap);
+            resetZoom();
+            return;
+        }
+        float centerX = getWidth() / 2f;
+        float centerY = getHeight() / 2f;
+        float focusX = (centerX - mLeft) / (previous.getIntrinsicWidth() * mFitScale * mZoom);
+        float focusY = (centerY - mTop) / (previous.getIntrinsicHeight() * mFitScale * mZoom);
+        mPanScroller.forceFinished(true);
+        setImageBitmap(bitmap);
+        updateFitScale();
+        Drawable photo = getDrawable();
+        mLeft = centerX - focusX * photo.getIntrinsicWidth() * mFitScale * mZoom;
+        mTop = centerY - focusY * photo.getIntrinsicHeight() * mFitScale * mZoom;
+        updateMatrix();
+    }
+
     void resetZoom() {
         cancelZoomAnimation();
         mPanScroller.forceFinished(true);
         mZoom = 1f;
         mLeft = 0f;
         mTop = 0f;
+        updateFitScale();
+        updateMatrix();
+    }
+
+    private void updateFitScale() {
         Drawable drawable = getDrawable();
         mFitScale = drawable == null || getWidth() == 0 || getHeight() == 0
                 ? 0f : Math.min((float) getWidth() / drawable.getIntrinsicWidth(),
                         (float) getHeight() / drawable.getIntrinsicHeight());
-        updateMatrix();
     }
 
     @Override
