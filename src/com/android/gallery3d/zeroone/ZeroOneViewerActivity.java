@@ -16,14 +16,11 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.GestureDetector;
+import android.util.SparseArray;
 import android.view.Gravity;
-import android.view.MotionEvent;
-import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -31,6 +28,8 @@ import android.widget.Toast;
 import android.widget.VideoView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.viewpager.widget.PagerAdapter;
+import androidx.viewpager.widget.ViewPager;
 
 import com.android.gallery3d.R;
 import com.android.gallery3d.app.TrimVideo;
@@ -40,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Full-screen immersive Photo & Video Viewer for ZeroOne Gallery 2.0:
@@ -79,7 +79,10 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     private int mIndex = 0;
     private boolean mFromVault = false;
 
-    private ImageView mImageView;
+    private final SparseArray<MediaPage> mPages = new SparseArray<>();
+    private ViewPager mPager;
+    private int mPagerState = ViewPager.SCROLL_STATE_IDLE;
+    private boolean mResettingPager;
     private VideoView mVideoView;
     private TextView mMetaPill;
     private TextView mFavBtn;
@@ -91,10 +94,9 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     private TextView mExifSub;
     private TextView mExifBody;
 
-    private float mScale = 1f;
-    private final Matrix mZoomMatrix = new Matrix();
-    private ScaleGestureDetector mScaleDetector;
-    private GestureDetector mGestureDetector;
+    private Future<?> mExifTask;
+    private int mPageBinding;
+    private Uri mVaultMoveUri;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -108,11 +110,17 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
             return;
         }
         buildUi();
-        bindCurrent();
+        resetPager();
     }
 
     @Override
     protected void onDestroy() {
+        if (mPager != null) {
+            stopVideo();
+            mPager.clearOnPageChangeListeners();
+            mPager.setAdapter(null);
+        }
+        mPageBinding++;
         super.onDestroy();
         mExec.shutdownNow();
     }
@@ -151,45 +159,26 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF050608);
 
-        mImageView = new ImageView(this);
-        mImageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        root.addView(mImageView, new FrameLayout.LayoutParams(
+        mPager = new ViewPager(this);
+        mPager.setPageMargin(dp(12));
+        mPager.addOnPageChangeListener(new ViewPager.SimpleOnPageChangeListener() {
+            @Override
+            public void onPageSelected(int position) {
+                if (mResettingPager || position == mIndex) return;
+                stopVideo();
+                mIndex = position;
+                bindCurrent();
+                if (mPagerState == ViewPager.SCROLL_STATE_IDLE) finishPageChange();
+            }
+
+            @Override
+            public void onPageScrollStateChanged(int state) {
+                mPagerState = state;
+                if (!mResettingPager && state == ViewPager.SCROLL_STATE_IDLE) finishPageChange();
+            }
+        });
+        root.addView(mPager, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        mScaleDetector = new ScaleGestureDetector(this,
-                new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                    @Override
-                    public boolean onScale(ScaleGestureDetector d) {
-                        mScale = Math.max(1f, Math.min(4f, mScale * d.getScaleFactor()));
-                        mImageView.setScaleX(mScale);
-                        mImageView.setScaleY(mScale);
-                        return true;
-                    }
-                });
-        mGestureDetector = new GestureDetector(this,
-                new GestureDetector.SimpleOnGestureListener() {
-                    @Override
-                    public boolean onDoubleTap(MotionEvent e) {
-                        mScale = mScale > 1.2f ? 1f : 2.2f;
-                        mImageView.animate().scaleX(mScale).scaleY(mScale).setDuration(180).start();
-                        return true;
-                    }
-                });
-        mImageView.setOnTouchListener((v, ev) -> {
-            mScaleDetector.onTouchEvent(ev);
-            mGestureDetector.onTouchEvent(ev);
-            return true;
-        });
-
-        mVideoView = new VideoView(this);
-        mVideoView.setVisibility(View.GONE);
-        mVideoView.setOnClickListener(v -> {
-            if (mVideoView.isPlaying()) mVideoView.pause();
-            else mVideoView.start();
-        });
-        root.addView(mVideoView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER));
 
         // Top Floating Ceramic Bar
         LinearLayout topBar = new LinearLayout(this);
@@ -335,66 +324,36 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
             finish();
             return;
         }
-        mScale = 1f;
-        mImageView.setScaleX(1f);
-        mImageView.setScaleY(1f);
-        mZoomMatrix.reset();
         mExifSheet.setVisibility(View.GONE);
 
-        Uri uri = Uri.parse(mUris.get(mIndex));
         String name = (mNames != null && mIndex < mNames.size()) ? mNames.get(mIndex) : "Media";
         boolean isVideo = mIsVideos != null && mIndex < mIsVideos.length && mIsVideos[mIndex];
         boolean isFav = mIsFavs != null && mIndex < mIsFavs.length && mIsFavs[mIndex];
         long size = mSizes != null && mIndex < mSizes.length ? mSizes[mIndex] : 0L;
-        int w = mWidths != null && mIndex < mWidths.length ? mWidths[mIndex] : 0;
-        int h = mHeights != null && mIndex < mHeights.length ? mHeights[mIndex] : 0;
-
         mMetaPill.setText(name + " ⓘ");
         mFavBtn.setTextColor(isFav ? 0xFFFF6B81 : Color.WHITE);
         mFavBtn.setVisibility(mFromVault ? View.GONE : View.VISIBLE);
         mEditBtn.setText(isVideo ? getString(R.string.zo_action_trim)
                 : getString(R.string.zo_action_edit));
 
-        if (isVideo) {
-            mImageView.setVisibility(View.GONE);
-            mVideoView.setVisibility(View.VISIBLE);
-            mVideoView.setVideoURI(uri);
-            mVideoView.start();
-        } else {
-            if (mVideoView.isPlaying()) mVideoView.stopPlayback();
-            mVideoView.setVisibility(View.GONE);
-            mImageView.setVisibility(View.VISIBLE);
-            mImageView.setImageBitmap(null);
-            final int boundIdx = mIndex;
-            mExec.execute(() -> {
-                int rot = ZeroOnePrivacyShare.readOrientationDegrees(this, uri);
-                Bitmap bmp = ZeroOneMediaStore.decodeSampledBitmap(this, uri, 1600);
-                if (bmp != null && rot != 0) {
-                    Matrix m = new Matrix();
-                    m.postRotate(rot);
-                    Bitmap rotated = Bitmap.createBitmap(
-                            bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
-                    if (rotated != bmp) bmp.recycle();
-                    bmp = rotated;
-                }
-                final Bitmap finalBmp = bmp;
-                mMain.post(() -> {
-                    if (boundIdx == mIndex && finalBmp != null) {
-                        mImageView.setImageBitmap(finalBmp);
-                    }
-                });
-            });
-        }
-
         mExifTitle.setText(name);
         mExifSub.setText(size > 0 ? ZeroOneMediaStore.formatBytes(size) : "");
         mExifBody.setText(R.string.zo_loading_exif);
-        final int boundIdx = mIndex;
-        mExec.execute(() -> {
+        if (mExifTask != null) mExifTask.cancel(false);
+        mExifTask = null;
+        mPageBinding++;
+    }
+
+    private void loadExif() {
+        Uri uri = Uri.parse(mUris.get(mIndex));
+        int width = mWidths != null && mIndex < mWidths.length ? mWidths[mIndex] : 0;
+        int height = mHeights != null && mIndex < mHeights.length ? mHeights[mIndex] : 0;
+        int binding = mPageBinding;
+        mExifTask = mExec.submit(() -> {
             ZeroOnePrivacyShare.ExifSummary exif =
-                    ZeroOnePrivacyShare.readExif(this, uri, w, h);
+                    ZeroOnePrivacyShare.readExif(this, uri, width, height);
             mMain.post(() -> {
-                if (boundIdx == mIndex) {
+                if (binding == mPageBinding) {
                     mExifBody.setText("Camera: " + exif.camera
                             + "\nOptics: " + exif.optics
                             + "\nResolution: " + exif.resolution
@@ -406,13 +365,137 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
 
     private void step(int delta) {
         if (mUris.size() <= 1) return;
-        mIndex = (mIndex + delta + mUris.size()) % mUris.size();
+        int position = mIndex + delta;
+        boolean adjacent = position >= 0 && position < mUris.size();
+        mPager.setCurrentItem((position + mUris.size()) % mUris.size(), adjacent);
+    }
+
+    private void resetPager() {
+        stopVideo();
+        mResettingPager = true;
+        mPager.setAdapter(new MediaPagerAdapter());
+        mPager.setCurrentItem(mIndex, false);
+        mPagerState = ViewPager.SCROLL_STATE_IDLE;
+        mResettingPager = false;
         bindCurrent();
+        finishPageChange();
+    }
+
+    private void finishPageChange() {
+        for (int i = 0; i < mPages.size(); i++) {
+            MediaPage page = mPages.valueAt(i);
+            if (mPages.keyAt(i) != mIndex && page.image != null) page.image.resetZoom();
+        }
+        MediaPage current = mPages.get(mIndex);
+        if (current != null && current.video != null && mVideoView != current.video) {
+            mVideoView = current.video;
+            mVideoView.setVisibility(View.VISIBLE);
+            mVideoView.setVideoURI(Uri.parse(mUris.get(mIndex)));
+            mVideoView.start();
+        }
+    }
+
+    private void stopVideo() {
+        if (mVideoView != null) {
+            mVideoView.stopPlayback();
+            mVideoView.setVisibility(View.INVISIBLE);
+            mVideoView = null;
+        }
+    }
+
+    private static final class MediaPage {
+        final FrameLayout container;
+        ZoomableImageView image;
+        VideoView video;
+        Future<?> decode;
+
+        MediaPage(FrameLayout container) {
+            this.container = container;
+        }
+    }
+
+    private final class MediaPagerAdapter extends PagerAdapter {
+        @Override
+        public int getCount() {
+            return mUris.size();
+        }
+
+        @Override
+        public boolean isViewFromObject(View view, Object object) {
+            return view == ((MediaPage) object).container;
+        }
+
+        @Override
+        public Object instantiateItem(ViewGroup parent, int position) {
+            MediaPage page = new MediaPage(new FrameLayout(ZeroOneViewerActivity.this));
+            mPages.put(position, page);
+            if (mIsVideos != null && position < mIsVideos.length && mIsVideos[position]) {
+                VideoView video = new VideoView(ZeroOneViewerActivity.this);
+                page.video = video;
+                video.setVisibility(View.INVISIBLE);
+                video.setOnClickListener(v -> {
+                    if (video.isPlaying()) video.pause();
+                    else video.start();
+                });
+                page.container.addView(video, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.CENTER));
+            } else {
+                page.image = new ZoomableImageView(ZeroOneViewerActivity.this);
+                page.container.addView(page.image, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                Uri uri = Uri.parse(mUris.get(position));
+                page.decode = mExec.submit(() -> loadPhoto(page, position, uri));
+            }
+            parent.addView(page.container);
+            return page;
+        }
+
+        @Override
+        public void finishUpdate(ViewGroup parent) {
+            if (!mResettingPager && mPagerState == ViewPager.SCROLL_STATE_IDLE
+                    && mPager.getCurrentItem() == mIndex) {
+                finishPageChange();
+            }
+        }
+
+        @Override
+        public void destroyItem(ViewGroup parent, int position, Object object) {
+            MediaPage page = (MediaPage) object;
+            if (page.video != null && page.video == mVideoView) stopVideo();
+            if (page.decode != null) page.decode.cancel(false);
+            mPages.remove(position);
+            parent.removeView(page.container);
+        }
+    }
+
+    private void loadPhoto(MediaPage page, int position, Uri uri) {
+        int rotation = ZeroOnePrivacyShare.readOrientationDegrees(this, uri);
+        Bitmap bitmap = ZeroOneMediaStore.decodeSampledBitmap(this, uri, 1600);
+        if (bitmap == null) return;
+        Bitmap photo = bitmap;
+        if (rotation != 0) {
+            Matrix matrix = new Matrix();
+            matrix.setRotate(rotation);
+            photo = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(),
+                    matrix, true);
+            if (photo != bitmap) bitmap.recycle();
+        }
+        Bitmap result = photo;
+        mMain.post(() -> {
+            if (mPages.get(position) == page) {
+                page.image.setImageBitmap(result);
+                page.image.resetZoom();
+            } else {
+                result.recycle();
+            }
+        });
     }
 
     private void toggleExifSheet() {
-        mExifSheet.setVisibility(
-                mExifSheet.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+        boolean show = mExifSheet.getVisibility() != View.VISIBLE;
+        mExifSheet.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show && mExifTask == null) loadExif();
     }
 
     private void shareCurrent() {
@@ -464,12 +547,16 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     }
 
     private void moveToVault() {
+        if (mVaultMoveUri != null) return;
         Uri uri = Uri.parse(mUris.get(mIndex));
+        mVaultMoveUri = uri;
         String name = (mNames != null && mIndex < mNames.size()) ? mNames.get(mIndex) : "photo.jpg";
         mExec.execute(() -> {
             File copied = ZeroOneVaultManager.copyToVault(this, uri, name);
             mMain.post(() -> {
+                if (isDestroyed() || isFinishing()) return;
                 if (copied == null) {
+                    mVaultMoveUri = null;
                     Toast.makeText(this, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
                     return;
                 }
@@ -480,8 +567,10 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
                     try {
                         startIntentSenderForResult(
                                 pi.getIntentSender(), REQ_VAULT_TRASH, null, 0, 0, 0);
+                        return;
                     } catch (IntentSender.SendIntentException ignored) {}
                 }
+                mVaultMoveUri = null;
             });
         });
     }
@@ -499,22 +588,30 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_VAULT_TRASH) {
+            Uri moved = mVaultMoveUri;
+            mVaultMoveUri = null;
+            if (resultCode == Activity.RESULT_OK && moved != null) {
+                removeItem(mUris.indexOf(moved.toString()));
+            }
+            return;
+        }
         if (resultCode != Activity.RESULT_OK) return;
         if (requestCode == REQ_FAV && mIsFavs != null && mIndex < mIsFavs.length) {
             mIsFavs[mIndex] = !mIsFavs[mIndex];
             mFavBtn.setTextColor(mIsFavs[mIndex] ? 0xFFFF6B81 : Color.WHITE);
-        } else if (requestCode == REQ_TRASH || requestCode == REQ_VAULT_TRASH) {
-            removeCurrentAndShowNext();
+        } else if (requestCode == REQ_TRASH) {
+            removeItem(mIndex);
         }
     }
 
     /**
-     * Drops the item that was just trashed or moved to the vault and shows the one after it
-     * (or the one before, when it was the last). Closes the viewer only when nothing is left.
+     * Keeps the selected media when another page is removed. If the selected page is
+     * removed, selects its successor or the last remaining page.
      */
-    private void removeCurrentAndShowNext() {
-        int removed = mIndex;
-        if (mUris == null || removed < 0 || removed >= mUris.size() || mUris.size() <= 1) {
+    private void removeItem(int removed) {
+        if (removed < 0 || removed >= mUris.size()) return;
+        if (mUris.size() == 1) {
             finish();
             return;
         }
@@ -527,13 +624,13 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         mWidths = removeAt(mWidths, removed);
         mHeights = removeAt(mHeights, removed);
 
-        if (mVideoView.isPlaying()) mVideoView.stopPlayback();
-        mIndex = Math.min(removed, mUris.size() - 1);
+        if (removed < mIndex) mIndex--;
+        mIndex = Math.min(mIndex, mUris.size() - 1);
         if (mUris.size() <= 1) {
             if (mPrevBtn != null) mPrevBtn.setVisibility(View.GONE);
             if (mNextBtn != null) mNextBtn.setVisibility(View.GONE);
         }
-        bindCurrent();
+        resetPager();
     }
 
     private static boolean[] removeAt(boolean[] src, int index) {
