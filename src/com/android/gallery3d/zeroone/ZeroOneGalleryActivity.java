@@ -25,12 +25,17 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.text.TextUtils;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -46,16 +51,20 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.gallery3d.R;
 
 import java.io.File;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -84,11 +93,13 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private String mActiveFilter = "all";
     private boolean mVaultUnlocked = false;
     private boolean mMediaLoaded;
+    private boolean mGridReadyReported;
     private volatile int mMediaLoadGeneration;
     private Future<?> mMediaLoad;
 
     private final List<ZeroOneMediaStore.MediaItem> mAllMedia = new ArrayList<>();
     private final List<ZeroOneMediaStore.MediaItem> mFilteredMedia = new ArrayList<>();
+    private final GalleryTimeline mTimeline = new GalleryTimeline();
     private final List<ZeroOneMediaStore.AlbumSummary> mAlbums = new ArrayList<>();
     private ZeroOneMediaStore.CleanupReport mCleanup = new ZeroOneMediaStore.CleanupReport();
     private final List<File> mVaultFiles = new ArrayList<>();
@@ -107,6 +118,13 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private GridLayoutManager mGridLayoutManager;
     private PhotoGridAdapter mPhotoAdapter;
     private TextView mEmptyText;
+    private EditText mSearch;
+    private GalleryDateScroll mDateScroll;
+    private TextView mDateLabel;
+    private final Runnable mApplySearch = () -> {
+        applyFilterAndRefresh();
+        mPhotosRecycler.scrollToPosition(0);
+    };
 
     private ScrollView mAlbumsScroll;
     private LinearLayout mAlbumsContainer;
@@ -188,7 +206,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
      * Videos, ...). Off on Albums and Utilities, and while selecting photos.
      */
     private boolean canSwipeTabs() {
-        if (mSelectionMode || mActiveTab != 0) {
+        if (mSelectionMode || mActiveTab != 0 || (mSearch != null && mSearch.hasFocus())) {
             return false;
         } else if (mChipScroller == null || mChipScroller.getVisibility() != View.VISIBLE
                 || mFilterChipViews.isEmpty()) {
@@ -257,6 +275,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        mMain.removeCallbacks(mApplySearch);
         super.onDestroy();
         mLoadExec.shutdownNow();
         mThumbExec.shutdownNow();
@@ -302,6 +321,39 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
         column.addView(mTopBar);
 
+        mSearch = new EditText(this);
+        mSearch.setSingleLine(true);
+        mSearch.setTextSize(14);
+        mSearch.setHint(R.string.zo_search_media);
+        mSearch.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        mSearch.setPadding(dp(14), 0, dp(14), 0);
+        mSearch.setOnEditorActionListener((view, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+            mMain.removeCallbacks(mApplySearch);
+            mApplySearch.run();
+            InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+            if (keyboard != null) keyboard.hideSoftInputFromWindow(view.getWindowToken(), 0);
+            mRoot.requestFocus();
+            return true;
+        });
+        mSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+                mMain.removeCallbacks(mApplySearch);
+                mMain.postDelayed(mApplySearch, 150);
+            }
+
+            @Override
+            public void afterTextChanged(Editable text) {}
+        });
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
+        searchParams.setMargins(dp(18), 0, dp(14), dp(6));
+        column.addView(mSearch, searchParams);
+
         // Smart Filter Chips
         mChipScroller = new HorizontalScrollView(this);
         mChipScroller.setHorizontalScrollBarEnabled(false);
@@ -311,10 +363,12 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
         String[][] chips = {
                 {"all", getString(R.string.zo_filter_all)},
+                {"camera", getString(R.string.zo_filter_camera)},
+                {"screenshot", getString(R.string.zo_filter_screenshots)},
+                {"download", getString(R.string.zo_filter_downloads)},
                 {"fav", getString(R.string.zo_filter_fav)},
                 {"video", getString(R.string.zo_filter_videos)},
                 {"hdr", getString(R.string.zo_filter_hdr)},
-                {"screenshot", getString(R.string.zo_filter_screenshots)},
         };
         for (String[] def : chips) {
             TextView tv = new TextView(this);
@@ -328,6 +382,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                 exitSelectionMode();
                 mActiveFilter = def[0];
                 applyFilterAndRefresh();
+                mPhotosRecycler.scrollToPosition(0);
                 updateChipStyles();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -345,6 +400,12 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         // Tab 0: Photos RecyclerView
         mPhotosRecycler = new RecyclerView(this);
         mGridLayoutManager = new GridLayoutManager(this, ZeroOneGalleryPrefs.getGridColumns(this));
+        mGridLayoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                return mTimeline.mediaAtRow(position) < 0 ? mGridLayoutManager.getSpanCount() : 1;
+            }
+        });
         mPhotosRecycler.setLayoutManager(mGridLayoutManager);
         mPhotosRecycler.setClipToPadding(false);
         mPhotosRecycler.setPadding(dp(10), dp(4), dp(10), dp(16));
@@ -360,6 +421,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         mEmptyText.setVisibility(View.GONE);
         contentStack.addView(mEmptyText, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        buildDateScroll(contentStack);
 
         // Tab 1: Albums Bento Scroll
         mAlbumsScroll = new ScrollView(this);
@@ -438,7 +501,59 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         }
 
         buildSelectionDock();
+        mRoot.setFocusableInTouchMode(true);
         setContentView(mRoot);
+        mRoot.requestFocus();
+    }
+
+    private void buildDateScroll(FrameLayout stack) {
+        mDateLabel = new TextView(this);
+        mDateLabel.setPadding(dp(12), dp(7), dp(12), dp(7));
+        mDateLabel.setVisibility(View.GONE);
+        ZeroOneGalleryStyleEngine.applyDarkOverlayPill(mDateLabel, 20f);
+        mDateLabel.setTextColor(Color.WHITE);
+        FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.END | Gravity.CENTER_VERTICAL);
+        labelParams.setMarginEnd(dp(32));
+        stack.addView(mDateLabel, labelParams);
+
+        mDateScroll = new GalleryDateScroll(this, new GalleryDateScroll.Listener() {
+            @Override
+            public void onMonthSelected(int month) {
+                mPhotosRecycler.stopScroll();
+                mGridLayoutManager.scrollToPositionWithOffset(mTimeline.monthRow(month), 0);
+                mDateLabel.setText(mTimeline.month(month));
+                mDateScroll.setContentDescription(getString(R.string.zo_jump_to_date)
+                        + ", " + mTimeline.month(month));
+            }
+
+            @Override
+            public void onScrubbingChanged(boolean scrubbing) {
+                mDateLabel.setVisibility(scrubbing ? View.VISIBLE : View.GONE);
+            }
+        });
+        FrameLayout.LayoutParams trackParams = new FrameLayout.LayoutParams(
+                dp(24), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END);
+        trackParams.topMargin = dp(10);
+        trackParams.bottomMargin = dp(80);
+        stack.addView(mDateScroll, trackParams);
+        mDateScroll.setVisibility(View.GONE);
+        mPhotosRecycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView view, int dx, int dy) {
+                updateDateScroll();
+            }
+        });
+    }
+
+    private void updateDateScroll() {
+        int firstRow = mGridLayoutManager.findFirstVisibleItemPosition();
+        int month = mTimeline.monthAtRow(firstRow);
+        mDateScroll.update(month, mTimeline.monthCount());
+        boolean visible = mActiveTab == 0 && !mSelectionMode && mTimeline.monthCount() > 1;
+        mDateScroll.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) mDateLabel.setVisibility(View.GONE);
     }
 
     private TextView buildHeaderCircleBtn(String label) {
@@ -467,6 +582,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         mEmptyText.setVisibility(tab == 0 && mMediaLoaded && mFilteredMedia.isEmpty()
                 ? View.VISIBLE : View.GONE);
         mChipScroller.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
+        mSearch.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
+        updateDateScroll();
         mDensityBtn.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
         mAlbumsScroll.setVisibility(tab == 1 ? View.VISIBLE : View.GONE);
         mUtilsScroll.setVisibility(tab == 2 ? View.VISIBLE : View.GONE);
@@ -491,6 +608,9 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         mRoot.setBackgroundColor(bg);
         mHeaderTitle.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
         mEmptyText.setTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
+        mSearch.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
+        mSearch.setHintTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
+        ZeroOneGalleryStyleEngine.applyCardSurface(mSearch, 18f);
 
         ZeroOneGalleryStyleEngine.applyPillSurface(mDensityBtn, false);
         mDensityBtn.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
@@ -623,8 +743,10 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         int position = mGridLayoutManager.findFirstVisibleItemPosition();
         View anchor = position >= 0 && mPhotosRecycler.canScrollVertically(-1)
                 ? mGridLayoutManager.findViewByPosition(position) : null;
-        Uri anchorUri = anchor != null && position < mFilteredMedia.size()
-                ? mFilteredMedia.get(position).uri : null;
+        boolean anchorIsHeading = mTimeline.mediaAtRow(position) < 0;
+        int anchorIndex = mTimeline.mediaAtRow(anchorIsHeading ? position + 1 : position);
+        Uri anchorUri = anchor != null && anchorIndex >= 0 ? mFilteredMedia.get(anchorIndex).uri
+                : null;
         Rect anchorBounds = new Rect();
         if (anchor != null) mGridLayoutManager.getDecoratedBoundsWithMargins(anchor, anchorBounds);
         mMediaLoaded = complete;
@@ -632,38 +754,41 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         mAllMedia.addAll(media);
         applyFilterAndRefresh();
         if (anchorUri != null && !mFilteredMedia.isEmpty()) {
-            int nextPosition = Math.min(position, mFilteredMedia.size() - 1);
+            int nextPosition = Math.min(anchorIndex, mFilteredMedia.size() - 1);
             for (int i = 0; i < mFilteredMedia.size(); i++) {
                 if (anchorUri.equals(mFilteredMedia.get(i).uri)) {
                     nextPosition = i;
                     break;
                 }
             }
-            mGridLayoutManager.scrollToPositionWithOffset(nextPosition,
+            int row = mTimeline.rowOfMedia(nextPosition);
+            if (anchorIsHeading && row > 0 && mTimeline.mediaAtRow(row - 1) < 0) row--;
+            mGridLayoutManager.scrollToPositionWithOffset(row,
                     anchorBounds.top - mPhotosRecycler.getPaddingTop());
         }
     }
 
     private void applyFilterAndRefresh() {
+        String query = mSearch.getText().toString().trim().toLowerCase(Locale.ROOT);
+        String[] terms = query.isEmpty() ? new String[0] : query.split("[\\s,./_-]+");
+        String isoDate = query.matches("\\d{4}[-/]\\d{2}([-/]\\d{2})?")
+                ? query.replace('/', '-') : null;
+        SimpleDateFormat dateFormat = GalleryTimeline.format(Locale.getDefault(), "yMMMMd");
+        SimpleDateFormat englishDates = GalleryTimeline.format(Locale.ENGLISH, "yMMMMd");
+        SimpleDateFormat numericDates = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
         mFilteredMedia.clear();
-        for (ZeroOneMediaStore.MediaItem m : mAllMedia) {
-            if ("all".equals(mActiveFilter)) {
-                mFilteredMedia.add(m);
-            } else if ("fav".equals(mActiveFilter) && m.isFavorite) {
-                mFilteredMedia.add(m);
-            } else if ("video".equals(mActiveFilter) && m.isVideo) {
-                mFilteredMedia.add(m);
-            } else if ("hdr".equals(mActiveFilter) && m.isRawOrHdr) {
-                mFilteredMedia.add(m);
-            } else if ("screenshot".equals(mActiveFilter) && m.isScreenshot) {
-                mFilteredMedia.add(m);
-            } else if (mActiveFilter.startsWith("album:")
-                    && m.bucketName.equals(mActiveFilter.substring(6))) {
-                mFilteredMedia.add(m);
+        for (ZeroOneMediaStore.MediaItem item : mAllMedia) {
+            if (matchesCategory(item)
+                    && matchesSearch(item, terms, isoDate, dateFormat, englishDates, numericDates)) {
+                mFilteredMedia.add(item);
             }
         }
+        mTimeline.rebuild(mFilteredMedia, getString(R.string.zo_unknown_date));
         pruneSelection();
         mPhotoAdapter.notifyDataSetChanged();
+        updateDateScroll();
+        mEmptyText.setText(query.isEmpty() ? R.string.zo_empty_media : R.string.zo_search_no_results);
+        if (mMediaLoaded && mFilteredMedia.isEmpty()) reportGridReady();
         if (mActiveTab == 0 && mSelectionMode) {
             mEmptyText.setVisibility(mMediaLoaded && mFilteredMedia.isEmpty()
                     ? View.VISIBLE : View.GONE);
@@ -676,6 +801,62 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                     : (mPickerMode ? getString(R.string.zo_pick_media)
                             : getString(R.string.zo_gallery_title)));
         }
+    }
+
+    private void reportGridReady() {
+        if (mGridReadyReported || isFinishing() || isDestroyed() || mActiveTab != 0) return;
+        mGridReadyReported = true;
+        OneShotPreDrawListener.add(mPhotosRecycler,
+                () -> mPhotosRecycler.post(this::reportFullyDrawn));
+    }
+
+    private boolean matchesCategory(ZeroOneMediaStore.MediaItem item) {
+        switch (mActiveFilter) {
+            case "all":
+                return true;
+            case "fav":
+                return item.isFavorite;
+            case "video":
+                return item.isVideo;
+            case "hdr":
+                return item.isRawOrHdr;
+            case "screenshot":
+                return item.isScreenshot;
+            case "camera":
+                return item.relativePath.toLowerCase(Locale.ROOT).startsWith("dcim/camera/")
+                        || item.bucketName.equalsIgnoreCase("Camera");
+            case "download":
+                String path = item.relativePath.toLowerCase(Locale.ROOT);
+                return path.startsWith("download/") || path.startsWith("downloads/")
+                        || item.bucketName.equalsIgnoreCase("Download")
+                        || item.bucketName.equalsIgnoreCase("Downloads");
+            default:
+                return mActiveFilter.startsWith("album:")
+                        && item.bucketName.equals(mActiveFilter.substring(6));
+        }
+    }
+
+    private static boolean matchesSearch(ZeroOneMediaStore.MediaItem item, String[] terms,
+            String isoDate, SimpleDateFormat dateFormat, SimpleDateFormat englishDates,
+            SimpleDateFormat numericDates) {
+        if (isoDate != null) {
+            return item.dateTakenMs > 0
+                    && numericDates.format(new Date(item.dateTakenMs)).startsWith(isoDate);
+        }
+        if (terms.length == 0) return true;
+        String text = (item.displayName + " " + item.bucketName).toLowerCase(Locale.ROOT);
+        String dates = null;
+        for (String term : terms) {
+            if (text.contains(term)) continue;
+            if (item.dateTakenMs <= 0) return false;
+            if (dates == null) {
+                Date date = new Date(item.dateTakenMs);
+                dates = (dateFormat.format(date) + " " + englishDates.format(date)
+                        + " " + numericDates.format(date)).toLowerCase(Locale.ROOT);
+            }
+            if (!dates.contains(term)) return false;
+        }
+        return true;
     }
 
     private void renderAlbums() {
@@ -1247,6 +1428,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         mSelectionDock.setVisibility(View.VISIBLE);
         mDensityBtn.setVisibility(View.GONE);
         mVaultQuickBtn.setVisibility(View.GONE);
+        updateDateScroll();
         updateSelectionTitle();
     }
 
@@ -1262,6 +1444,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         }
         mVaultQuickBtn.setVisibility(View.VISIBLE);
         mDensityBtn.setVisibility(mActiveTab == 0 ? View.VISIBLE : View.GONE);
+        updateDateScroll();
         if (mActiveTab == 0) {
             mHeaderTitle.setText(mActiveFilter.startsWith("album:")
                     ? mActiveFilter.substring(6)
@@ -1275,7 +1458,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         if (position < 0 || position >= mFilteredMedia.size()) return;
         Uri uri = mFilteredMedia.get(position).uri;
         if (!mSelected.remove(uri)) mSelected.add(uri);
-        mPhotoAdapter.notifyItemChanged(position, PAYLOAD_SELECTION);
+        mPhotoAdapter.notifyItemChanged(mTimeline.rowOfMedia(position), PAYLOAD_SELECTION);
         if (mSelected.isEmpty()) {
             exitSelectionMode();
         } else {
@@ -1438,7 +1621,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         return ZeroOneGalleryStyleEngine.dpInt(this, v);
     }
 
-    private final class PhotoGridAdapter extends RecyclerView.Adapter<PhotoGridAdapter.VH> {
+    private final class PhotoGridAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        private static final int HEADING = 1;
 
         final class VH extends RecyclerView.ViewHolder {
             final FrameLayout box;
@@ -1461,7 +1645,15 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
         @NonNull
         @Override
-        public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            if (viewType == HEADING) {
+                TextView heading = new TextView(ZeroOneGalleryActivity.this);
+                heading.setTextSize(13);
+                heading.setTypeface(null, android.graphics.Typeface.BOLD);
+                heading.setPadding(dp(6), dp(12), dp(6), dp(4));
+                androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
+                return new RecyclerView.ViewHolder(heading) {};
+            }
             int cols = ZeroOneGalleryPrefs.getGridColumns(ZeroOneGalleryActivity.this);
             int pad = dp(3);
             int screenW = getResources().getDisplayMetrics().widthPixels - dp(20);
@@ -1525,18 +1717,33 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         }
 
         @Override
-        public void onBindViewHolder(@NonNull VH h, int position, @NonNull List<Object> payloads) {
-            if (!payloads.isEmpty() && payloads.contains(PAYLOAD_SELECTION)
-                    && position >= 0 && position < mFilteredMedia.size()) {
-                bindSelectionState(h, mFilteredMedia.get(position).uri);
-                return;
-            }
-            onBindViewHolder(h, position);
+        public int getItemViewType(int position) {
+            return mTimeline.mediaAtRow(position) < 0 ? HEADING : 0;
         }
 
         @Override
-        public void onBindViewHolder(@NonNull VH h, int position) {
-            ZeroOneMediaStore.MediaItem item = mFilteredMedia.get(position);
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position,
+                @NonNull List<Object> payloads) {
+            int media = mTimeline.mediaAtRow(position);
+            if (media >= 0 && payloads.contains(PAYLOAD_SELECTION)) {
+                bindSelectionState((VH) holder, mFilteredMedia.get(media).uri);
+                return;
+            }
+            onBindViewHolder(holder, position);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            int media = mTimeline.mediaAtRow(position);
+            if (media < 0) {
+                TextView heading = (TextView) holder.itemView;
+                heading.setText(mTimeline.heading(position));
+                heading.setTextColor(ZeroOneGalleryStyleEngine.textSecondary(
+                        ZeroOneGalleryActivity.this));
+                return;
+            }
+            VH h = (VH) holder;
+            ZeroOneMediaStore.MediaItem item = mFilteredMedia.get(media);
             if (h.thumbnailLoad != null) h.thumbnailLoad.cancel(false);
             h.boundUri = item.uri;
             h.thumb.setBackgroundColor(
@@ -1557,13 +1764,17 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             final int thumbPx = dp(140);
             Bitmap cached = ZeroOneMediaStore.getCachedThumbnail(targetUri, thumbPx);
             h.thumb.setImageBitmap(cached);
+            if (cached != null) reportGridReady();
             if (cached == null) {
                 h.thumbnailLoad = mThumbExec.submit(() -> {
                     Bitmap bmp = ZeroOneMediaStore.loadThumbnailSync(
                             ZeroOneGalleryActivity.this, targetUri, thumbPx);
                     if (bmp != null) {
                         mMain.post(() -> {
-                            if (targetUri.equals(h.boundUri)) h.thumb.setImageBitmap(bmp);
+                            if (targetUri.equals(h.boundUri)) {
+                                h.thumb.setImageBitmap(bmp);
+                                reportGridReady();
+                            }
                         });
                     }
                 });
@@ -1571,8 +1782,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
             bindSelectionState(h, item.uri);
             h.box.setOnClickListener(v -> {
-                int pos = h.getBindingAdapterPosition();
-                if (pos == RecyclerView.NO_POSITION) return;
+                int pos = mTimeline.mediaAtRow(h.getBindingAdapterPosition());
+                if (pos < 0) return;
                 if (mSelectionMode) {
                     toggleSelection(pos);
                 } else {
@@ -1580,8 +1791,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                 }
             });
             h.box.setOnLongClickListener(v -> {
-                int pos = h.getBindingAdapterPosition();
-                if (pos == RecyclerView.NO_POSITION) return false;
+                int pos = mTimeline.mediaAtRow(h.getBindingAdapterPosition());
+                if (pos < 0) return false;
                 if (mPickerMode && !mPickMultiple) return false;
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 if (!mSelectionMode) {
@@ -1593,15 +1804,18 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         }
 
         @Override
-        public void onViewRecycled(@NonNull VH holder) {
-            if (holder.thumbnailLoad != null) holder.thumbnailLoad.cancel(false);
-            holder.boundUri = null;
+        public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
+            if (holder instanceof VH) {
+                VH photo = (VH) holder;
+                if (photo.thumbnailLoad != null) photo.thumbnailLoad.cancel(false);
+                photo.boundUri = null;
+            }
             super.onViewRecycled(holder);
         }
 
         @Override
         public int getItemCount() {
-            return mFilteredMedia.size();
+            return mTimeline.rowCount();
         }
     }
 }

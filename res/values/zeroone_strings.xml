@@ -19,6 +19,14 @@
     <string name="zo_filter_videos">🎬 Videos</string>
     <string name="zo_filter_hdr">✨ HDR / RAW</string>
     <string name="zo_filter_screenshots">📱 Screenshots</string>
+    <string name="zo_filter_camera">Camera</string>
+    <string name="zo_filter_downloads">Downloads</string>
+    <string name="zo_search_media">Search photos, albums, or dates</string>
+    <string name="zo_search_no_results">No matching photos or videos</string>
+    <string name="zo_unknown_date">Unknown date</string>
+    <string name="zo_jump_to_date">Jump to a month</string>
+    <string name="zo_viewer_filmstrip">Browse nearby photos and videos</string>
+    <string name="zo_viewer_toggle_controls">Show or hide photo controls</string>
     <string name="zo_empty_media">No photos or videos found.</string>
 
     <string name="zo_album_pinned">Album pinned to top</string>
