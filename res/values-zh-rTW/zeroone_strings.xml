@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_gallery_title">相簿</string>
+    <string name="zo_pick_media">選取媒體</string>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_grid_cols_toast">格狀版面：%1$d 欄</string>
+    <string name="zo_tab_photos">相片</string>
+    <string name="zo_tab_albums">相簿</string>
+    <string name="zo_tab_utilities">工具</string>
+    <string name="zo_filter_all">全部</string>
+    <string name="zo_filter_fav">♥ 我的最愛</string>
+    <string name="zo_filter_videos">🎬 影片</string>
+    <string name="zo_filter_hdr">✨ HDR / RAW</string>
+    <string name="zo_filter_screenshots">📱 螢幕截圖</string>
+    <string name="zo_filter_camera">相機</string>
+    <string name="zo_filter_downloads">下載</string>
+    <string name="zo_search_media">搜尋相片、相簿或日期</string>
+    <string name="zo_search_no_results">沒有符合的相片或影片</string>
+    <string name="zo_unknown_date">日期不明</string>
+    <string name="zo_jump_to_date">跳至某個月份</string>
+    <string name="zo_viewer_filmstrip">瀏覽附近的相片和影片</string>
+    <string name="zo_viewer_toggle_controls">顯示或隱藏相片控制項</string>
+    <string name="zo_empty_media">找不到相片或影片。</string>
+    <string name="zo_album_pinned">相簿已置頂</string>
+    <string name="zo_album_unpinned">相簿已取消置頂</string>
+    <string name="zo_action_share">分享</string>
+    <string name="zo_action_edit">編輯</string>
+    <string name="zo_action_trim">修剪</string>
+    <string name="zo_action_vault">保險箱</string>
+    <string name="zo_action_trash">垃圾桶</string>
+    <string name="zo_action_failed">無法完成操作</string>
+    <string name="zo_loading_exif">正在讀取 EXIF 中繼資料…</string>
+    <string name="zo_vault_title_count">🔒 私人保險箱 (%1$d)</string>
+    <string name="zo_vault_locked_sub">已從時間軸和其他應用程式中隱藏，並受生物辨識保護。</string>
+    <string name="zo_vault_unlocked_sub">已解鎖 — 離開相簿時會自動上鎖。</string>
+    <string name="zo_vault_unlock">解鎖</string>
+    <string name="zo_vault_lock">上鎖</string>
+    <string name="zo_vault_empty">私人保險箱中還沒有項目。</string>
+    <string name="zo_vault_auth_title">解鎖私人保險箱</string>
+    <string name="zo_vault_auth_sub">請驗證身分以存取上鎖的媒體</string>
+    <string name="zo_vault_auth_failed">已取消驗證</string>
+    <string name="zo_vault_moved_toast">已複製到私人保險箱 — 請確認移除公開副本</string>
+    <string name="zo_restore">還原</string>
+    <string name="zo_restored_toast">已還原至 Pictures/ZeroOne Restored</string>
+    <string name="zo_privacy_share_title">隱私分享（移除 GPS 和 EXIF）</string>
+    <string name="zo_privacy_share_desc">分享時自動移除位置座標和相機中繼資料。</string>
+    <string name="zo_privacy_share_toast">正在分享乾淨副本（已移除 GPS 和 EXIF）</string>
+    <string name="zo_dup_media_title">重複與連拍清理工具</string>
+    <string name="zo_dup_media_clean">儲存空間很乾淨 — 沒有完全重複的項目。</string>
+    <string name="zo_dup_media_found">找到 %1$d 個重複項目（%2$s）。</string>
+    <string name="zo_ss_sweeper_title">舊螢幕截圖清理</string>
+    <string name="zo_ss_sweeper_clean">沒有超過 30 天的螢幕截圖。</string>
+    <string name="zo_ss_sweeper_found">%1$d 張超過 30 天的螢幕截圖（%2$s）。</string>
+    <string name="zo_clean_label">清理</string>
+    <string name="zo_trash_btn">垃圾桶 (%1$d)</string>
+    <string name="zo_trash_title">垃圾桶（30 天）</string>
+    <string name="zo_trash_empty">垃圾桶是空的。</string>
+    <string name="zo_trash_count">MediaStore 垃圾桶中有 %1$d 個項目可以復原。</string>
+    <string name="zo_empty_label">清空</string>
+    <string name="zo_restore_all">全部還原</string>
+    <string name="zo_amoled_title">AMOLED 純黑</string>
+    <string name="zo_soft_depth_title">Soft Depth 風格</string>
+    <string name="zo_soft_depth_summary">以凸起、柔和陰影的表面取代扁平的 Material 3 Expressive</string>
+    <string name="zo_amoled_summary">依循 設定 › 深色主題 › 純黑</string>
+    <string name="zo_studio_title">ZeroOne Studio</string>
+    <string name="zo_studio_save">儲存副本</string>
+    <string name="zo_studio_saving">正在產生編輯後的副本…</string>
+    <string name="zo_studio_saved">已儲存至 Pictures/ZeroOne Studio</string>
+    <string name="zo_studio_auto">✨ 自動</string>
+    <string name="zo_studio_auto_done">已自動增強</string>
+    <string name="zo_studio_reset">重設</string>
+    <string name="zo_studio_exposure">曝光</string>
+    <string name="zo_studio_contrast">對比</string>
+    <string name="zo_studio_saturation">飽和度</string>
+    <string name="zo_selected_count">已選取 %1$d 個</string>
+    <string name="zo_select_all">全選</string>
+    <string name="zo_select_none">取消全選</string>
+    <string name="zo_action_done">完成</string>
+</resources>

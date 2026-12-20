@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_gallery_title">Thư viện</string>
+    <string name="zo_pick_media">Chọn nội dung</string>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_grid_cols_toast">Bố cục lưới: %1$d cột</string>
+    <string name="zo_tab_photos">Ảnh</string>
+    <string name="zo_tab_albums">Album</string>
+    <string name="zo_tab_utilities">Tiện ích</string>
+    <string name="zo_filter_all">Tất cả</string>
+    <string name="zo_filter_fav">♥ Yêu thích</string>
+    <string name="zo_filter_videos">🎬 Video</string>
+    <string name="zo_filter_hdr">✨ HDR / RAW</string>
+    <string name="zo_filter_screenshots">📱 Ảnh chụp màn hình</string>
+    <string name="zo_filter_camera">Máy ảnh</string>
+    <string name="zo_filter_downloads">Tải xuống</string>
+    <string name="zo_search_media">Tìm ảnh, album hoặc ngày</string>
+    <string name="zo_search_no_results">Không có ảnh hoặc video phù hợp</string>
+    <string name="zo_unknown_date">Ngày không xác định</string>
+    <string name="zo_jump_to_date">Chuyển đến một tháng</string>
+    <string name="zo_viewer_filmstrip">Xem ảnh và video gần đó</string>
+    <string name="zo_viewer_toggle_controls">Hiện hoặc ẩn các điều khiển ảnh</string>
+    <string name="zo_empty_media">Không tìm thấy ảnh hoặc video.</string>
+    <string name="zo_album_pinned">Đã ghim album lên đầu</string>
+    <string name="zo_album_unpinned">Đã bỏ ghim album</string>
+    <string name="zo_action_share">Chia sẻ</string>
+    <string name="zo_action_edit">Chỉnh sửa</string>
+    <string name="zo_action_trim">Cắt</string>
+    <string name="zo_action_vault">Kho riêng</string>
+    <string name="zo_action_trash">Thùng rác</string>
+    <string name="zo_action_failed">Không thể hoàn tất thao tác</string>
+    <string name="zo_loading_exif">Đang đọc siêu dữ liệu EXIF…</string>
+    <string name="zo_vault_title_count">🔒 Kho riêng tư (%1$d)</string>
+    <string name="zo_vault_locked_sub">Ẩn khỏi dòng thời gian và ứng dụng khác. Được bảo vệ bằng sinh trắc học.</string>
+    <string name="zo_vault_unlocked_sub">Đã mở khóa — tự khóa khi rời khỏi Thư viện.</string>
+    <string name="zo_vault_unlock">Mở khóa</string>
+    <string name="zo_vault_lock">Khóa</string>
+    <string name="zo_vault_empty">Chưa có mục nào trong Kho riêng tư.</string>
+    <string name="zo_vault_auth_title">Mở khóa Kho riêng tư</string>
+    <string name="zo_vault_auth_sub">Xác minh danh tính để truy cập nội dung đã khóa</string>
+    <string name="zo_vault_auth_failed">Đã hủy xác thực</string>
+    <string name="zo_vault_moved_toast">Đã sao chép vào Kho riêng tư — xác nhận để xóa bản công khai</string>
+    <string name="zo_restore">Khôi phục</string>
+    <string name="zo_restored_toast">Đã khôi phục vào Pictures/ZeroOne Restored</string>
+    <string name="zo_privacy_share_title">Chia sẻ riêng tư (Xóa GPS &amp; EXIF)</string>
+    <string name="zo_privacy_share_desc">Tự động xóa tọa độ vị trí và siêu dữ liệu máy ảnh khi chia sẻ.</string>
+    <string name="zo_privacy_share_toast">Đang chia sẻ bản sạch (đã xóa GPS &amp; EXIF)</string>
+    <string name="zo_dup_media_title">Dọn ảnh trùng &amp; ảnh chụp liên tiếp</string>
+    <string name="zo_dup_media_clean">Bộ nhớ sạch — không có bản trùng nào.</string>
+    <string name="zo_dup_media_found">Tìm thấy %1$d mục trùng lặp (%2$s).</string>
+    <string name="zo_ss_sweeper_title">Dọn ảnh chụp màn hình cũ</string>
+    <string name="zo_ss_sweeper_clean">Không có ảnh chụp màn hình nào cũ hơn 30 ngày.</string>
+    <string name="zo_ss_sweeper_found">%1$d ảnh chụp màn hình cũ hơn 30 ngày (%2$s).</string>
+    <string name="zo_clean_label">Dọn</string>
+    <string name="zo_trash_btn">Thùng rác (%1$d)</string>
+    <string name="zo_trash_title">Thùng rác (30 ngày)</string>
+    <string name="zo_trash_empty">Thùng rác trống.</string>
+    <string name="zo_trash_count">Có thể khôi phục %1$d mục trong Thùng rác MediaStore.</string>
+    <string name="zo_empty_label">Dọn sạch</string>
+    <string name="zo_restore_all">Khôi phục tất cả</string>
+    <string name="zo_amoled_title">Đen tuyền AMOLED</string>
+    <string name="zo_soft_depth_title">Kiểu Soft Depth</string>
+    <string name="zo_soft_depth_summary">Bề mặt nổi, đổ bóng nhẹ thay cho Material 3 Expressive phẳng</string>
+    <string name="zo_amoled_summary">Theo Cài đặt › Giao diện tối › Đen tuyền</string>
+    <string name="zo_studio_title">ZeroOne Studio</string>
+    <string name="zo_studio_save">Lưu bản sao</string>
+    <string name="zo_studio_saving">Đang tạo bản sao đã chỉnh sửa…</string>
+    <string name="zo_studio_saved">Đã lưu vào Pictures/ZeroOne Studio</string>
+    <string name="zo_studio_auto">✨ Tự động</string>
+    <string name="zo_studio_auto_done">Đã tự động cải thiện</string>
+    <string name="zo_studio_reset">Đặt lại</string>
+    <string name="zo_studio_exposure">Phơi sáng</string>
+    <string name="zo_studio_contrast">Độ tương phản</string>
+    <string name="zo_studio_saturation">Độ bão hòa</string>
+    <string name="zo_selected_count">Đã chọn %1$d</string>
+    <string name="zo_select_all">Chọn tất cả</string>
+    <string name="zo_select_none">Bỏ chọn tất cả</string>
+    <string name="zo_action_done">Xong</string>
+</resources>

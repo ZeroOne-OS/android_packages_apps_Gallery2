@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_gallery_title">गैलरी</string>
+    <string name="zo_pick_media">मीडिया चुनें</string>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_grid_cols_toast">ग्रिड लेआउट: %1$d कॉलम</string>
+    <string name="zo_tab_photos">फ़ोटो</string>
+    <string name="zo_tab_albums">एल्बम</string>
+    <string name="zo_tab_utilities">टूल</string>
+    <string name="zo_filter_all">सभी</string>
+    <string name="zo_filter_fav">♥ पसंदीदा</string>
+    <string name="zo_filter_videos">🎬 वीडियो</string>
+    <string name="zo_filter_hdr">✨ HDR / RAW</string>
+    <string name="zo_filter_screenshots">📱 स्क्रीनशॉट</string>
+    <string name="zo_filter_camera">कैमरा</string>
+    <string name="zo_filter_downloads">डाउनलोड</string>
+    <string name="zo_search_media">फ़ोटो, एल्बम या तारीख खोजें</string>
+    <string name="zo_search_no_results">कोई मिलती-जुलती फ़ोटो या वीडियो नहीं</string>
+    <string name="zo_unknown_date">अज्ञात तारीख</string>
+    <string name="zo_jump_to_date">किसी महीने पर जाएं</string>
+    <string name="zo_viewer_filmstrip">आस-पास की फ़ोटो और वीडियो देखें</string>
+    <string name="zo_viewer_toggle_controls">फ़ोटो कंट्रोल दिखाएं या छिपाएं</string>
+    <string name="zo_empty_media">कोई फ़ोटो या वीडियो नहीं मिला.</string>
+    <string name="zo_album_pinned">एल्बम सबसे ऊपर पिन किया गया</string>
+    <string name="zo_album_unpinned">एल्बम अनपिन किया गया</string>
+    <string name="zo_action_share">शेयर करें</string>
+    <string name="zo_action_edit">बदलाव करें</string>
+    <string name="zo_action_trim">ट्रिम करें</string>
+    <string name="zo_action_vault">वॉल्ट</string>
+    <string name="zo_action_trash">ट्रैश</string>
+    <string name="zo_action_failed">कार्रवाई पूरी नहीं हो सकी</string>
+    <string name="zo_loading_exif">EXIF मेटाडेटा पढ़ा जा रहा है…</string>
+    <string name="zo_vault_title_count">🔒 प्राइवेट वॉल्ट (%1$d)</string>
+    <string name="zo_vault_locked_sub">टाइमलाइन और दूसरे ऐप से छिपा हुआ. बायोमेट्रिक से सुरक्षित.</string>
+    <string name="zo_vault_unlocked_sub">अनलॉक है — गैलरी छोड़ने पर अपने-आप लॉक हो जाएगा.</string>
+    <string name="zo_vault_unlock">अनलॉक करें</string>
+    <string name="zo_vault_lock">लॉक करें</string>
+    <string name="zo_vault_empty">प्राइवेट वॉल्ट में अभी कोई आइटम नहीं है.</string>
+    <string name="zo_vault_auth_title">प्राइवेट वॉल्ट अनलॉक करें</string>
+    <string name="zo_vault_auth_sub">लॉक किया गया मीडिया खोलने के लिए पहचान की पुष्टि करें</string>
+    <string name="zo_vault_auth_failed">पुष्टि रद्द की गई</string>
+    <string name="zo_vault_moved_toast">प्राइवेट वॉल्ट में कॉपी किया गया — सार्वजनिक कॉपी हटाने की पुष्टि करें</string>
+    <string name="zo_restore">वापस लाएं</string>
+    <string name="zo_restored_toast">Pictures/ZeroOne Restored में वापस लाया गया</string>
+    <string name="zo_privacy_share_title">प्राइवेसी शेयर (GPS और EXIF हटाएं)</string>
+    <string name="zo_privacy_share_desc">शेयर करते समय जगह की जानकारी और कैमरा मेटाडेटा अपने-आप हटाएं.</string>
+    <string name="zo_privacy_share_toast">साफ़ कॉपी शेयर की जा रही है (GPS और EXIF हटाए गए)</string>
+    <string name="zo_dup_media_title">डुप्लिकेट और बर्स्ट क्लीनर</string>
+    <string name="zo_dup_media_clean">स्टोरेज साफ़ है — कोई हूबहू डुप्लिकेट नहीं मिला.</string>
+    <string name="zo_dup_media_found">%1$d डुप्लिकेट आइटम मिले (%2$s).</string>
+    <string name="zo_ss_sweeper_title">पुराने स्क्रीनशॉट क्लीनर</string>
+    <string name="zo_ss_sweeper_clean">30 दिन से पुराना कोई स्क्रीनशॉट नहीं है.</string>
+    <string name="zo_ss_sweeper_found">30 दिन से पुराने %1$d स्क्रीनशॉट (%2$s).</string>
+    <string name="zo_clean_label">साफ़ करें</string>
+    <string name="zo_trash_btn">ट्रैश (%1$d)</string>
+    <string name="zo_trash_title">रीसायकल बिन (30 दिन)</string>
+    <string name="zo_trash_empty">रीसायकल बिन खाली है.</string>
+    <string name="zo_trash_count">MediaStore ट्रैश से %1$d आइटम वापस लाए जा सकते हैं.</string>
+    <string name="zo_empty_label">खाली करें</string>
+    <string name="zo_restore_all">सभी वापस लाएं</string>
+    <string name="zo_amoled_title">AMOLED प्योर ब्लैक</string>
+    <string name="zo_soft_depth_title">Soft Depth स्टाइल</string>
+    <string name="zo_soft_depth_summary">सपाट Material 3 Expressive की जगह उभरी हुई, हल्की छाया वाली सतहें</string>
+    <string name="zo_amoled_summary">सेटिंग › गहरे रंग वाली थीम › प्योर ब्लैक के हिसाब से</string>
+    <string name="zo_studio_title">ZeroOne Studio</string>
+    <string name="zo_studio_save">कॉपी सेव करें</string>
+    <string name="zo_studio_saving">बदली गई कॉपी बनाई जा रही है…</string>
+    <string name="zo_studio_saved">Pictures/ZeroOne Studio में सेव किया गया</string>
+    <string name="zo_studio_auto">✨ ऑटो</string>
+    <string name="zo_studio_auto_done">अपने-आप बेहतर किया गया</string>
+    <string name="zo_studio_reset">रीसेट करें</string>
+    <string name="zo_studio_exposure">एक्सपोज़र</string>
+    <string name="zo_studio_contrast">कंट्रास्ट</string>
+    <string name="zo_studio_saturation">सैचुरेशन</string>
+    <string name="zo_selected_count">%1$d चुने गए</string>
+    <string name="zo_select_all">सभी चुनें</string>
+    <string name="zo_select_none">कोई न चुनें</string>
+    <string name="zo_action_done">हो गया</string>
+</resources>

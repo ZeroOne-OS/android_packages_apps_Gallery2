@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_gallery_title">Galerij</string>
+    <string name="zo_pick_media">Media selecteren</string>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_grid_cols_toast">Raster: %1$d kolommen</string>
+    <string name="zo_tab_photos">Foto\'s</string>
+    <string name="zo_tab_albums">Albums</string>
+    <string name="zo_tab_utilities">Hulpmiddelen</string>
+    <string name="zo_filter_all">Alles</string>
+    <string name="zo_filter_fav">♥ Favorieten</string>
+    <string name="zo_filter_videos">🎬 Video\'s</string>
+    <string name="zo_filter_hdr">✨ HDR / RAW</string>
+    <string name="zo_filter_screenshots">📱 Screenshots</string>
+    <string name="zo_filter_camera">Camera</string>
+    <string name="zo_filter_downloads">Downloads</string>
+    <string name="zo_search_media">Zoek foto\'s, albums of datums</string>
+    <string name="zo_search_no_results">Geen overeenkomende foto\'s of video\'s</string>
+    <string name="zo_unknown_date">Onbekende datum</string>
+    <string name="zo_jump_to_date">Naar een maand gaan</string>
+    <string name="zo_viewer_filmstrip">Blader door foto\'s en video\'s in de buurt</string>
+    <string name="zo_viewer_toggle_controls">Fotobediening tonen of verbergen</string>
+    <string name="zo_empty_media">Geen foto\'s of video\'s gevonden.</string>
+    <string name="zo_album_pinned">Album bovenaan vastgezet</string>
+    <string name="zo_album_unpinned">Album losgemaakt</string>
+    <string name="zo_action_share">Delen</string>
+    <string name="zo_action_edit">Bewerken</string>
+    <string name="zo_action_trim">Inkorten</string>
+    <string name="zo_action_vault">Kluis</string>
+    <string name="zo_action_trash">Prullenbak</string>
+    <string name="zo_action_failed">Actie kon niet worden voltooid</string>
+    <string name="zo_loading_exif">EXIF-metadata lezen…</string>
+    <string name="zo_vault_title_count">🔒 Privékluis (%1$d)</string>
+    <string name="zo_vault_locked_sub">Verborgen in de tijdlijn en andere apps. Beveiligd met biometrie.</string>
+    <string name="zo_vault_unlocked_sub">Ontgrendeld — vergrendelt automatisch als je de Galerij verlaat.</string>
+    <string name="zo_vault_unlock">Ontgrendelen</string>
+    <string name="zo_vault_lock">Vergrendelen</string>
+    <string name="zo_vault_empty">Nog geen items in de privékluis.</string>
+    <string name="zo_vault_auth_title">Privékluis ontgrendelen</string>
+    <string name="zo_vault_auth_sub">Verifieer je identiteit om vergrendelde media te openen</string>
+    <string name="zo_vault_auth_failed">Verificatie geannuleerd</string>
+    <string name="zo_vault_moved_toast">Gekopieerd naar privékluis — bevestig het verwijderen van de openbare kopie</string>
+    <string name="zo_restore">Herstellen</string>
+    <string name="zo_restored_toast">Hersteld naar Pictures/ZeroOne Restored</string>
+    <string name="zo_privacy_share_title">Privé delen (zonder gps en EXIF)</string>
+    <string name="zo_privacy_share_desc">Verwijder locatiecoördinaten en cameragegevens automatisch bij het delen.</string>
+    <string name="zo_privacy_share_toast">Opgeschoonde kopie delen (gps en EXIF verwijderd)</string>
+    <string name="zo_dup_media_title">Duplicaat- en burstopruimer</string>
+    <string name="zo_dup_media_clean">Opslag is schoon — 0 exacte duplicaten gevonden.</string>
+    <string name="zo_dup_media_found">%1$d dubbel(e) item(s) gevonden (%2$s).</string>
+    <string name="zo_ss_sweeper_title">Oude screenshots opruimen</string>
+    <string name="zo_ss_sweeper_clean">Geen screenshots ouder dan 30 dagen.</string>
+    <string name="zo_ss_sweeper_found">%1$d screenshot(s) ouder dan 30 dagen (%2$s).</string>
+    <string name="zo_clean_label">Opruimen</string>
+    <string name="zo_trash_btn">Prullenbak (%1$d)</string>
+    <string name="zo_trash_title">Prullenbak (30 dagen)</string>
+    <string name="zo_trash_empty">Prullenbak is leeg.</string>
+    <string name="zo_trash_count">%1$d item(s) te herstellen uit de MediaStore-prullenbak.</string>
+    <string name="zo_empty_label">Legen</string>
+    <string name="zo_restore_all">Alles herstellen</string>
+    <string name="zo_amoled_title">AMOLED puur zwart</string>
+    <string name="zo_soft_depth_title">Soft Depth-stijl</string>
+    <string name="zo_soft_depth_summary">Verhoogde, zacht gearceerde vlakken in plaats van vlak Material 3 Expressive</string>
+    <string name="zo_amoled_summary">Volgt Instellingen › Donker thema › Puur zwart</string>
+    <string name="zo_studio_title">ZeroOne Studio</string>
+    <string name="zo_studio_save">Kopie opslaan</string>
+    <string name="zo_studio_saving">Bewerkte kopie maken…</string>
+    <string name="zo_studio_saved">Opgeslagen in Pictures/ZeroOne Studio</string>
+    <string name="zo_studio_auto">✨ Auto</string>
+    <string name="zo_studio_auto_done">Automatisch verbeterd</string>
+    <string name="zo_studio_reset">Resetten</string>
+    <string name="zo_studio_exposure">Belichting</string>
+    <string name="zo_studio_contrast">Contrast</string>
+    <string name="zo_studio_saturation">Verzadiging</string>
+    <string name="zo_selected_count">%1$d geselecteerd</string>
+    <string name="zo_select_all">Alles selecteren</string>
+    <string name="zo_select_none">Niets selecteren</string>
+    <string name="zo_action_done">Klaar</string>
+</resources>

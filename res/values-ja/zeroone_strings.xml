@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_gallery_title">ギャラリー</string>
+    <string name="zo_pick_media">メディアを選択</string>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_grid_cols_toast">グリッド: %1$d 列</string>
+    <string name="zo_tab_photos">写真</string>
+    <string name="zo_tab_albums">アルバム</string>
+    <string name="zo_tab_utilities">ツール</string>
+    <string name="zo_filter_all">すべて</string>
+    <string name="zo_filter_fav">♥ お気に入り</string>
+    <string name="zo_filter_videos">🎬 動画</string>
+    <string name="zo_filter_hdr">✨ HDR / RAW</string>
+    <string name="zo_filter_screenshots">📱 スクリーンショット</string>
+    <string name="zo_filter_camera">カメラ</string>
+    <string name="zo_filter_downloads">ダウンロード</string>
+    <string name="zo_search_media">写真、アルバム、日付を検索</string>
+    <string name="zo_search_no_results">一致する写真や動画はありません</string>
+    <string name="zo_unknown_date">日付不明</string>
+    <string name="zo_jump_to_date">月に移動</string>
+    <string name="zo_viewer_filmstrip">近くの写真と動画を表示</string>
+    <string name="zo_viewer_toggle_controls">写真のコントロールを表示/非表示</string>
+    <string name="zo_empty_media">写真や動画が見つかりません。</string>
+    <string name="zo_album_pinned">アルバムを上部に固定しました</string>
+    <string name="zo_album_unpinned">アルバムの固定を解除しました</string>
+    <string name="zo_action_share">共有</string>
+    <string name="zo_action_edit">編集</string>
+    <string name="zo_action_trim">トリミング</string>
+    <string name="zo_action_vault">保管庫</string>
+    <string name="zo_action_trash">ゴミ箱</string>
+    <string name="zo_action_failed">操作を完了できませんでした</string>
+    <string name="zo_loading_exif">EXIF メタデータを読み込み中…</string>
+    <string name="zo_vault_title_count">🔒 プライベート保管庫 (%1$d)</string>
+    <string name="zo_vault_locked_sub">タイムラインや他のアプリから非表示。生体認証で保護されています。</string>
+    <string name="zo_vault_unlocked_sub">ロック解除中 — ギャラリーを離れると自動でロックされます。</string>
+    <string name="zo_vault_unlock">ロック解除</string>
+    <string name="zo_vault_lock">ロック</string>
+    <string name="zo_vault_empty">プライベート保管庫にはまだ何もありません。</string>
+    <string name="zo_vault_auth_title">プライベート保管庫のロックを解除</string>
+    <string name="zo_vault_auth_sub">ロックされたメディアにアクセスするには本人確認が必要です</string>
+    <string name="zo_vault_auth_failed">認証がキャンセルされました</string>
+    <string name="zo_vault_moved_toast">プライベート保管庫にコピーしました — 公開コピーの削除を確認してください</string>
+    <string name="zo_restore">復元</string>
+    <string name="zo_restored_toast">Pictures/ZeroOne Restored に復元しました</string>
+    <string name="zo_privacy_share_title">プライバシー共有 (GPS と EXIF を削除)</string>
+    <string name="zo_privacy_share_desc">共有時に位置情報とカメラのメタデータを自動で削除します。</string>
+    <string name="zo_privacy_share_toast">クリーンなコピーを共有中 (GPS と EXIF を削除済み)</string>
+    <string name="zo_dup_media_title">重複・連写クリーナー</string>
+    <string name="zo_dup_media_clean">ストレージはきれいです — 完全な重複は 0 件です。</string>
+    <string name="zo_dup_media_found">%1$d 件の重複が見つかりました (%2$s)。</string>
+    <string name="zo_ss_sweeper_title">古いスクリーンショットの整理</string>
+    <string name="zo_ss_sweeper_clean">30 日より古いスクリーンショットはありません。</string>
+    <string name="zo_ss_sweeper_found">30 日より古いスクリーンショット %1$d 件 (%2$s)。</string>
+    <string name="zo_clean_label">クリーン</string>
+    <string name="zo_trash_btn">ゴミ箱 (%1$d)</string>
+    <string name="zo_trash_title">ゴミ箱 (30 日間)</string>
+    <string name="zo_trash_empty">ゴミ箱は空です。</string>
+    <string name="zo_trash_count">MediaStore のゴミ箱から %1$d 件を復元できます。</string>
+    <string name="zo_empty_label">空にする</string>
+    <string name="zo_restore_all">すべて復元</string>
+    <string name="zo_amoled_title">AMOLED ピュアブラック</string>
+    <string name="zo_soft_depth_title">Soft Depth スタイル</string>
+    <string name="zo_soft_depth_summary">フラットな Material 3 Expressive の代わりに、浮き上がった柔らかな陰影の面</string>
+    <string name="zo_amoled_summary">設定 › ダークテーマ › ピュアブラック に従います</string>
+    <string name="zo_studio_title">ZeroOne Studio</string>
+    <string name="zo_studio_save">コピーを保存</string>
+    <string name="zo_studio_saving">編集したコピーを作成中…</string>
+    <string name="zo_studio_saved">Pictures/ZeroOne Studio に保存しました</string>
+    <string name="zo_studio_auto">✨ 自動</string>
+    <string name="zo_studio_auto_done">自動補正しました</string>
+    <string name="zo_studio_reset">リセット</string>
+    <string name="zo_studio_exposure">露出</string>
+    <string name="zo_studio_contrast">コントラスト</string>
+    <string name="zo_studio_saturation">彩度</string>
+    <string name="zo_selected_count">%1$d 件選択</string>
+    <string name="zo_select_all">すべて選択</string>
+    <string name="zo_select_none">選択を解除</string>
+    <string name="zo_action_done">完了</string>
+</resources>

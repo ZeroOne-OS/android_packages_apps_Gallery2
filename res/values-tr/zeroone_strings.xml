@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_gallery_title">Galeri</string>
+    <string name="zo_pick_media">Medya seç</string>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_grid_cols_toast">Izgara: %1$d sütun</string>
+    <string name="zo_tab_photos">Fotoğraflar</string>
+    <string name="zo_tab_albums">Albümler</string>
+    <string name="zo_tab_utilities">Araçlar</string>
+    <string name="zo_filter_all">Tümü</string>
+    <string name="zo_filter_fav">♥ Favoriler</string>
+    <string name="zo_filter_videos">🎬 Videolar</string>
+    <string name="zo_filter_hdr">✨ HDR / RAW</string>
+    <string name="zo_filter_screenshots">📱 Ekran görüntüleri</string>
+    <string name="zo_filter_camera">Kamera</string>
+    <string name="zo_filter_downloads">İndirilenler</string>
+    <string name="zo_search_media">Fotoğraf, albüm veya tarih ara</string>
+    <string name="zo_search_no_results">Eşleşen fotoğraf veya video yok</string>
+    <string name="zo_unknown_date">Bilinmeyen tarih</string>
+    <string name="zo_jump_to_date">Bir aya git</string>
+    <string name="zo_viewer_filmstrip">Yakındaki fotoğraf ve videolara göz at</string>
+    <string name="zo_viewer_toggle_controls">Fotoğraf kontrollerini göster veya gizle</string>
+    <string name="zo_empty_media">Fotoğraf veya video bulunamadı.</string>
+    <string name="zo_album_pinned">Albüm en üste sabitlendi</string>
+    <string name="zo_album_unpinned">Albümün sabitlemesi kaldırıldı</string>
+    <string name="zo_action_share">Paylaş</string>
+    <string name="zo_action_edit">Düzenle</string>
+    <string name="zo_action_trim">Kırp</string>
+    <string name="zo_action_vault">Kasa</string>
+    <string name="zo_action_trash">Çöp kutusu</string>
+    <string name="zo_action_failed">İşlem tamamlanamadı</string>
+    <string name="zo_loading_exif">EXIF meta verileri okunuyor…</string>
+    <string name="zo_vault_title_count">🔒 Özel kasa (%1$d)</string>
+    <string name="zo_vault_locked_sub">Zaman çizelgesinden ve diğer uygulamalardan gizli. Biyometriyle korunur.</string>
+    <string name="zo_vault_unlocked_sub">Kilit açık — Galeri\'den çıkınca otomatik kilitlenir.</string>
+    <string name="zo_vault_unlock">Kilidi aç</string>
+    <string name="zo_vault_lock">Kilitle</string>
+    <string name="zo_vault_empty">Özel kasada henüz öğe yok.</string>
+    <string name="zo_vault_auth_title">Özel kasanın kilidini aç</string>
+    <string name="zo_vault_auth_sub">Kilitli medyaya erişmek için kimliğini doğrula</string>
+    <string name="zo_vault_auth_failed">Kimlik doğrulama iptal edildi</string>
+    <string name="zo_vault_moved_toast">Özel kasaya kopyalandı — genel kopyanın silinmesini onayla</string>
+    <string name="zo_restore">Geri yükle</string>
+    <string name="zo_restored_toast">Pictures/ZeroOne Restored klasörüne geri yüklendi</string>
+    <string name="zo_privacy_share_title">Gizli paylaşım (GPS ve EXIF kaldırılır)</string>
+    <string name="zo_privacy_share_desc">Paylaşırken konum koordinatlarını ve kamera meta verilerini otomatik kaldır.</string>
+    <string name="zo_privacy_share_toast">Temiz kopya paylaşılıyor (GPS ve EXIF kaldırıldı)</string>
+    <string name="zo_dup_media_title">Kopya ve seri çekim temizleyici</string>
+    <string name="zo_dup_media_clean">Depolama temiz — birebir kopya bulunamadı.</string>
+    <string name="zo_dup_media_found">%1$d kopya öğe bulundu (%2$s).</string>
+    <string name="zo_ss_sweeper_title">Eski ekran görüntüsü temizleyici</string>
+    <string name="zo_ss_sweeper_clean">30 günden eski ekran görüntüsü yok.</string>
+    <string name="zo_ss_sweeper_found">30 günden eski %1$d ekran görüntüsü (%2$s).</string>
+    <string name="zo_clean_label">Temizle</string>
+    <string name="zo_trash_btn">Çöp kutusu (%1$d)</string>
+    <string name="zo_trash_title">Çöp kutusu (30 gün)</string>
+    <string name="zo_trash_empty">Çöp kutusu boş.</string>
+    <string name="zo_trash_count">MediaStore çöp kutusunda kurtarılabilir %1$d öğe.</string>
+    <string name="zo_empty_label">Boşalt</string>
+    <string name="zo_restore_all">Tümünü geri yükle</string>
+    <string name="zo_amoled_title">AMOLED saf siyah</string>
+    <string name="zo_soft_depth_title">Soft Depth stili</string>
+    <string name="zo_soft_depth_summary">Düz Material 3 Expressive yerine kabartmalı, yumuşak gölgeli yüzeyler</string>
+    <string name="zo_amoled_summary">Ayarlar › Koyu tema › Saf siyah ayarını izler</string>
+    <string name="zo_studio_title">ZeroOne Studio</string>
+    <string name="zo_studio_save">Kopyayı kaydet</string>
+    <string name="zo_studio_saving">Düzenlenmiş kopya oluşturuluyor…</string>
+    <string name="zo_studio_saved">Pictures/ZeroOne Studio klasörüne kaydedildi</string>
+    <string name="zo_studio_auto">✨ Otomatik</string>
+    <string name="zo_studio_auto_done">Otomatik iyileştirildi</string>
+    <string name="zo_studio_reset">Sıfırla</string>
+    <string name="zo_studio_exposure">Pozlama</string>
+    <string name="zo_studio_contrast">Kontrast</string>
+    <string name="zo_studio_saturation">Doygunluk</string>
+    <string name="zo_selected_count">%1$d seçildi</string>
+    <string name="zo_select_all">Tümünü seç</string>
+    <string name="zo_select_none">Hiçbirini seçme</string>
+    <string name="zo_action_done">Bitti</string>
+</resources>

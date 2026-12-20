@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_gallery_title">المعرض</string>
+    <string name="zo_pick_media">اختيار الوسائط</string>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_grid_cols_toast">تخطيط الشبكة: %1$d أعمدة</string>
+    <string name="zo_tab_photos">الصور</string>
+    <string name="zo_tab_albums">الألبومات</string>
+    <string name="zo_tab_utilities">الأدوات</string>
+    <string name="zo_filter_all">الكل</string>
+    <string name="zo_filter_fav">♥ المفضلة</string>
+    <string name="zo_filter_videos">🎬 الفيديوهات</string>
+    <string name="zo_filter_hdr">✨ HDR / RAW</string>
+    <string name="zo_filter_screenshots">📱 لقطات الشاشة</string>
+    <string name="zo_filter_camera">الكاميرا</string>
+    <string name="zo_filter_downloads">التنزيلات</string>
+    <string name="zo_search_media">البحث عن صور أو ألبومات أو تواريخ</string>
+    <string name="zo_search_no_results">لا توجد صور أو فيديوهات مطابقة</string>
+    <string name="zo_unknown_date">تاريخ غير معروف</string>
+    <string name="zo_jump_to_date">الانتقال إلى شهر</string>
+    <string name="zo_viewer_filmstrip">تصفح الصور والفيديوهات القريبة</string>
+    <string name="zo_viewer_toggle_controls">إظهار أو إخفاء عناصر التحكم في الصورة</string>
+    <string name="zo_empty_media">لم يتم العثور على صور أو فيديوهات.</string>
+    <string name="zo_album_pinned">تم تثبيت الألبوم في الأعلى</string>
+    <string name="zo_album_unpinned">تم إلغاء تثبيت الألبوم</string>
+    <string name="zo_action_share">مشاركة</string>
+    <string name="zo_action_edit">تعديل</string>
+    <string name="zo_action_trim">قص</string>
+    <string name="zo_action_vault">الخزنة</string>
+    <string name="zo_action_trash">المهملات</string>
+    <string name="zo_action_failed">تعذّر إكمال الإجراء</string>
+    <string name="zo_loading_exif">جارٍ قراءة بيانات EXIF…</string>
+    <string name="zo_vault_title_count">🔒 الخزنة الخاصة (%1$d)</string>
+    <string name="zo_vault_locked_sub">مخفية من المخطط الزمني والتطبيقات الأخرى، ومحمية بالقياسات الحيوية.</string>
+    <string name="zo_vault_unlocked_sub">مفتوحة — تُقفل تلقائيًا عند مغادرة المعرض.</string>
+    <string name="zo_vault_unlock">فتح القفل</string>
+    <string name="zo_vault_lock">قفل</string>
+    <string name="zo_vault_empty">لا توجد عناصر في الخزنة الخاصة بعد.</string>
+    <string name="zo_vault_auth_title">فتح الخزنة الخاصة</string>
+    <string name="zo_vault_auth_sub">تحقق من هويتك للوصول إلى الوسائط المقفلة</string>
+    <string name="zo_vault_auth_failed">تم إلغاء المصادقة</string>
+    <string name="zo_vault_moved_toast">تم النسخ إلى الخزنة الخاصة — أكّد إزالة النسخة العامة</string>
+    <string name="zo_restore">استعادة</string>
+    <string name="zo_restored_toast">تمت الاستعادة إلى Pictures/ZeroOne Restored</string>
+    <string name="zo_privacy_share_title">مشاركة خاصة (إزالة GPS وEXIF)</string>
+    <string name="zo_privacy_share_desc">إزالة إحداثيات الموقع وبيانات الكاميرا تلقائيًا عند المشاركة.</string>
+    <string name="zo_privacy_share_toast">جارٍ مشاركة نسخة نظيفة (تمت إزالة GPS وEXIF)</string>
+    <string name="zo_dup_media_title">منظف المكررات والصور المتتابعة</string>
+    <string name="zo_dup_media_clean">المساحة نظيفة — لم يتم العثور على أي تكرار مطابق.</string>
+    <string name="zo_dup_media_found">تم العثور على %1$d عنصر مكرر (%2$s).</string>
+    <string name="zo_ss_sweeper_title">منظف لقطات الشاشة القديمة</string>
+    <string name="zo_ss_sweeper_clean">لا توجد لقطات شاشة أقدم من 30 يومًا.</string>
+    <string name="zo_ss_sweeper_found">%1$d لقطة شاشة أقدم من 30 يومًا (%2$s).</string>
+    <string name="zo_clean_label">تنظيف</string>
+    <string name="zo_trash_btn">المهملات (%1$d)</string>
+    <string name="zo_trash_title">سلة المحذوفات (30 يومًا)</string>
+    <string name="zo_trash_empty">سلة المحذوفات فارغة.</string>
+    <string name="zo_trash_count">يمكن استعادة %1$d عنصر من سلة MediaStore.</string>
+    <string name="zo_empty_label">إفراغ</string>
+    <string name="zo_restore_all">استعادة الكل</string>
+    <string name="zo_amoled_title">أسود نقي AMOLED</string>
+    <string name="zo_soft_depth_title">نمط Soft Depth</string>
+    <string name="zo_soft_depth_summary">أسطح بارزة ذات ظلال ناعمة بدلًا من Material 3 Expressive المسطح</string>
+    <string name="zo_amoled_summary">يتبع الإعدادات › المظهر الداكن › أسود نقي</string>
+    <string name="zo_studio_title">ZeroOne Studio</string>
+    <string name="zo_studio_save">حفظ نسخة</string>
+    <string name="zo_studio_saving">جارٍ إنشاء النسخة المعدّلة…</string>
+    <string name="zo_studio_saved">تم الحفظ في Pictures/ZeroOne Studio</string>
+    <string name="zo_studio_auto">✨ تلقائي</string>
+    <string name="zo_studio_auto_done">تم التحسين تلقائيًا</string>
+    <string name="zo_studio_reset">إعادة ضبط</string>
+    <string name="zo_studio_exposure">التعريض</string>
+    <string name="zo_studio_contrast">التباين</string>
+    <string name="zo_studio_saturation">التشبع</string>
+    <string name="zo_selected_count">تم تحديد %1$d</string>
+    <string name="zo_select_all">تحديد الكل</string>
+    <string name="zo_select_none">إلغاء التحديد</string>
+    <string name="zo_action_done">تم</string>
+</resources>

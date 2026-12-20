@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_gallery_title">Galería</string>
+    <string name="zo_pick_media">Seleccionar contenido</string>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_grid_cols_toast">Cuadrícula: %1$d columnas</string>
+    <string name="zo_tab_photos">Fotos</string>
+    <string name="zo_tab_albums">Álbumes</string>
+    <string name="zo_tab_utilities">Utilidades</string>
+    <string name="zo_filter_all">Todo</string>
+    <string name="zo_filter_fav">♥ Favoritos</string>
+    <string name="zo_filter_videos">🎬 Videos</string>
+    <string name="zo_filter_hdr">✨ HDR / RAW</string>
+    <string name="zo_filter_screenshots">📱 Capturas</string>
+    <string name="zo_filter_camera">Cámara</string>
+    <string name="zo_filter_downloads">Descargas</string>
+    <string name="zo_search_media">Buscar fotos, álbumes o fechas</string>
+    <string name="zo_search_no_results">No hay fotos ni videos que coincidan</string>
+    <string name="zo_unknown_date">Fecha desconocida</string>
+    <string name="zo_jump_to_date">Ir a un mes</string>
+    <string name="zo_viewer_filmstrip">Explorar fotos y videos cercanos</string>
+    <string name="zo_viewer_toggle_controls">Mostrar u ocultar los controles de la foto</string>
+    <string name="zo_empty_media">No se encontraron fotos ni videos.</string>
+    <string name="zo_album_pinned">Álbum fijado arriba</string>
+    <string name="zo_album_unpinned">Álbum desfijado</string>
+    <string name="zo_action_share">Compartir</string>
+    <string name="zo_action_edit">Editar</string>
+    <string name="zo_action_trim">Recortar</string>
+    <string name="zo_action_vault">Bóveda</string>
+    <string name="zo_action_trash">Papelera</string>
+    <string name="zo_action_failed">No se pudo completar la acción</string>
+    <string name="zo_loading_exif">Leyendo metadatos EXIF…</string>
+    <string name="zo_vault_title_count">🔒 Bóveda privada (%1$d)</string>
+    <string name="zo_vault_locked_sub">Oculto de la línea de tiempo y de otras apps. Protegido con biometría.</string>
+    <string name="zo_vault_unlocked_sub">Desbloqueada — se bloquea al salir de la Galería.</string>
+    <string name="zo_vault_unlock">Desbloquear</string>
+    <string name="zo_vault_lock">Bloquear</string>
+    <string name="zo_vault_empty">Aún no hay elementos en la bóveda privada.</string>
+    <string name="zo_vault_auth_title">Desbloquear bóveda privada</string>
+    <string name="zo_vault_auth_sub">Verifica tu identidad para acceder al contenido bloqueado</string>
+    <string name="zo_vault_auth_failed">Autenticación cancelada</string>
+    <string name="zo_vault_moved_toast">Copiado a la bóveda privada — confirma para quitar la copia pública</string>
+    <string name="zo_restore">Restaurar</string>
+    <string name="zo_restored_toast">Restaurado en Pictures/ZeroOne Restored</string>
+    <string name="zo_privacy_share_title">Compartir con privacidad (sin GPS ni EXIF)</string>
+    <string name="zo_privacy_share_desc">Elimina automáticamente la ubicación y los metadatos de la cámara al compartir.</string>
+    <string name="zo_privacy_share_toast">Compartiendo copia limpia (sin GPS ni EXIF)</string>
+    <string name="zo_dup_media_title">Limpiador de duplicados y ráfagas</string>
+    <string name="zo_dup_media_clean">El almacenamiento está limpio — 0 duplicados exactos.</string>
+    <string name="zo_dup_media_found">Se encontraron %1$d elemento(s) duplicado(s) (%2$s).</string>
+    <string name="zo_ss_sweeper_title">Limpiador de capturas antiguas</string>
+    <string name="zo_ss_sweeper_clean">No hay capturas de más de 30 días.</string>
+    <string name="zo_ss_sweeper_found">%1$d captura(s) de más de 30 días (%2$s).</string>
+    <string name="zo_clean_label">Limpiar</string>
+    <string name="zo_trash_btn">Papelera (%1$d)</string>
+    <string name="zo_trash_title">Papelera (30 días)</string>
+    <string name="zo_trash_empty">La papelera está vacía.</string>
+    <string name="zo_trash_count">%1$d elemento(s) recuperable(s) en la papelera de MediaStore.</string>
+    <string name="zo_empty_label">Vaciar</string>
+    <string name="zo_restore_all">Restaurar todo</string>
+    <string name="zo_amoled_title">Negro puro AMOLED</string>
+    <string name="zo_soft_depth_title">Estilo Soft Depth</string>
+    <string name="zo_soft_depth_summary">Superficies elevadas y suavemente sombreadas en lugar del Material 3 Expressive plano</string>
+    <string name="zo_amoled_summary">Sigue Ajustes › Tema oscuro › Negro puro</string>
+    <string name="zo_studio_title">ZeroOne Studio</string>
+    <string name="zo_studio_save">Guardar copia</string>
+    <string name="zo_studio_saving">Generando copia editada…</string>
+    <string name="zo_studio_saved">Guardado en Pictures/ZeroOne Studio</string>
+    <string name="zo_studio_auto">✨ Auto</string>
+    <string name="zo_studio_auto_done">Mejora automática aplicada</string>
+    <string name="zo_studio_reset">Restablecer</string>
+    <string name="zo_studio_exposure">Exposición</string>
+    <string name="zo_studio_contrast">Contraste</string>
+    <string name="zo_studio_saturation">Saturación</string>
+    <string name="zo_selected_count">%1$d seleccionados</string>
+    <string name="zo_select_all">Seleccionar todo</string>
+    <string name="zo_select_none">No seleccionar nada</string>
+    <string name="zo_action_done">Listo</string>
+</resources>
