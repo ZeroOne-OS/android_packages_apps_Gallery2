@@ -13,6 +13,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.content.IntentSender;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Outline;
@@ -24,12 +25,17 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.text.Editable;
+import android.text.SpannableStringBuilder;
 import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -41,7 +47,6 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -69,6 +74,8 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.zeroone.support.appstyle.ZeroOneDock;
+import org.zeroone.support.appstyle.ZeroOneSheet;
 import org.zeroone.support.appstyle.ZeroOneTabSwipe;
 
 /**
@@ -82,6 +89,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
     private static final int REQ_MEDIA_PERMS = 7001;
     private static final int REQ_MEDIASTORE_ACTION = 7002;
+    private static final int REQ_VAULT_TRASH = 7003;
     private static final int INITIAL_MEDIA_LIMIT = 48;
 
     private final ExecutorService mLoadExec = Executors.newSingleThreadExecutor();
@@ -92,6 +100,13 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private int mActiveTab = 0; // 0=Photos, 1=Albums, 2=Utilities
     private String mActiveFilter = "all";
     private boolean mVaultUnlocked = false;
+    private GalleryTools mTools;
+    private GalleryTools.Page mToolsPage = GalleryTools.Page.MAIN;
+    /** What the Photos page is limited to when it was opened from Clean up. */
+    private final Set<Uri> mReviewUris = new HashSet<>();
+    private CharSequence mReviewTitle;
+    private boolean mPermissionAsked;
+    private ZeroOneSheet mShareSheet;
     private boolean mMediaLoaded;
     private boolean mGridReadyReported;
     private volatile int mMediaLoadGeneration;
@@ -107,8 +122,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private FrameLayout mRoot;
     private LinearLayout mTopBar;
     private TextView mHeaderTitle;
-    private TextView mDensityBtn;
-    private TextView mVaultQuickBtn;
+    private ImageView mHeaderBack;
+    private ImageView mSearchBtn;
 
     private HorizontalScrollView mChipScroller;
     private LinearLayout mChipRow;
@@ -117,7 +132,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private RecyclerView mPhotosRecycler;
     private GridLayoutManager mGridLayoutManager;
     private PhotoGridAdapter mPhotoAdapter;
-    private TextView mEmptyText;
+    private FrameLayout mEmptyPage;
     private EditText mSearch;
     private GalleryDateScroll mDateScroll;
     private TextView mDateLabel;
@@ -132,11 +147,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private ScrollView mUtilsScroll;
     private LinearLayout mUtilsContainer;
 
-    private LinearLayout mBottomDockCapsule;
-    private TextView mNavPhotos;
-    private TextView mNavAlbums;
-    private TextView mNavUtilities;
-    private TextView mCameraFab;
+    private ZeroOneDock mDock;
+    private ImageView mCameraFab;
     private ZeroOneTabSwipe mTabSwipe;
 
     // Multi-select on the Photos grid: long-press a tile to start, tap to add or remove.
@@ -145,15 +157,25 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private final Set<Uri> mSelected = new LinkedHashSet<>();
     private LinearLayout mDockRow;
     private LinearLayout mSelectionDock;
-    private TextView mSelCancelBtn;
-    private TextView mSelAllBtn;
-    private TextView mSelShareBtn;
-    private TextView mSelTrashBtn;
     private TextView mSelDoneBtn;
+    /** The row a press-and-slide selection began at, or -1. */
+    private int mSlideFrom = -1;
+    private boolean mSliding;
+    /** Goes from an album, a review, a page of Clean up or the search to where it was opened. */
+    private final OnBackPressedCallback mPageBack = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            goBack();
+        }
+    };
     private final OnBackPressedCallback mSelectionBack = new OnBackPressedCallback(false) {
         @Override
         public void handleOnBackPressed() {
-            exitSelectionMode();
+            if (mShareSheet != null && mShareSheet.isOpen()) {
+                mShareSheet.close();
+            } else {
+                exitSelectionMode();
+            }
         }
     };
 
@@ -186,11 +208,13 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         }
         mPickerMode = Intent.ACTION_GET_CONTENT.equals(action) || Intent.ACTION_PICK.equals(action);
         mPickMultiple = mPickerMode && intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+        getOnBackPressedDispatcher().addCallback(this, mPageBack);
         getOnBackPressedDispatcher().addCallback(this, mSelectionBack);
 
         buildUi();
         applySurfaces();
         ensurePermissionsAndLoad();
+        if (mPickMultiple) enterSelectionMode();
     }
 
     @Override
@@ -206,7 +230,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
      * Videos, ...). Off on Albums and Utilities, and while selecting photos.
      */
     private boolean canSwipeTabs() {
-        if (mSelectionMode || mActiveTab != 0 || (mSearch != null && mSearch.hasFocus())) {
+        if (mSelectionMode || mActiveTab != 0 || isLimited()
+                || (mSearch != null && mSearch.hasFocus())) {
             return false;
         } else if (mChipScroller == null || mChipScroller.getVisibility() != View.VISIBLE
                 || mFilterChipViews.isEmpty()) {
@@ -291,42 +316,41 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         mTopBar = new LinearLayout(this);
         mTopBar.setOrientation(LinearLayout.HORIZONTAL);
         mTopBar.setGravity(Gravity.CENTER_VERTICAL);
-        mTopBar.setPadding(dp(18), dp(12), dp(14), dp(8));
+        mTopBar.setMinimumHeight(dp(62));
+        mTopBar.setPadding(dp(18), dp(8), dp(14), dp(8));
 
-        mHeaderTitle = new TextView(this);
-        mHeaderTitle.setText(mPickerMode ? R.string.zo_pick_media : R.string.zo_gallery_title);
-        mHeaderTitle.setTextSize(25f);
-        mHeaderTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        mHeaderBack = GalleryUi.iconButton(this, R.drawable.ic_zo_arrow_back,
+                getString(R.string.zo_back), ZeroOneGalleryStyleEngine.surfaceLow(this),
+                ZeroOneGalleryStyleEngine.textPrimary(this));
+        ((LinearLayout.LayoutParams) mHeaderBack.getLayoutParams()).setMarginEnd(dp(12));
+        mHeaderBack.setVisibility(View.GONE);
+        mHeaderBack.setOnClickListener(v -> {
+            if (mPickerMode) finish(); else goBack();
+        });
+        mTopBar.addView(mHeaderBack);
+
+        mHeaderTitle = GalleryUi.text(this, "", 28f,
+                ZeroOneGalleryStyleEngine.textPrimary(this), true);
+        mHeaderTitle.setSingleLine(true);
+        mHeaderTitle.setEllipsize(TextUtils.TruncateAt.END);
+        mHeaderTitle.setLetterSpacing(-0.02f);
         mTopBar.addView(mHeaderTitle, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        mDensityBtn = buildHeaderCircleBtn(ZeroOneGalleryPrefs.getGridColumns(this) + "×");
-        mDensityBtn.setOnClickListener(v -> {
-            int cols = ZeroOneGalleryPrefs.cycleGridColumns(this);
-            mDensityBtn.setText(cols + "×");
-            mGridLayoutManager.setSpanCount(cols);
-            mPhotoAdapter.notifyDataSetChanged();
-            Toast.makeText(this, getString(R.string.zo_grid_cols_toast, cols),
-                    Toast.LENGTH_SHORT).show();
-        });
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(36), dp(36));
-        iconLp.setMarginEnd(dp(6));
-        mTopBar.addView(mDensityBtn, iconLp);
-
-        mVaultQuickBtn = buildHeaderCircleBtn("🔒");
-        mVaultQuickBtn.setOnClickListener(v -> switchTab(2));
-        LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(dp(36), dp(36));
-        vLp.setMarginEnd(dp(6));
-        mTopBar.addView(mVaultQuickBtn, vLp);
-
+        mSearchBtn = GalleryUi.iconButton(this, R.drawable.ic_zo_search,
+                getString(R.string.zo_search_media), ZeroOneGalleryStyleEngine.surfaceLow(this),
+                ZeroOneGalleryStyleEngine.textPrimary(this));
+        mSearchBtn.setOnClickListener(v -> showSearch(true));
+        mTopBar.addView(mSearchBtn);
         column.addView(mTopBar);
 
         mSearch = new EditText(this);
         mSearch.setSingleLine(true);
-        mSearch.setTextSize(14);
+        mSearch.setTextSize(16);
+        mSearch.setVisibility(View.GONE);
         mSearch.setHint(R.string.zo_search_media);
         mSearch.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        mSearch.setPadding(dp(14), 0, dp(14), 0);
+        mSearch.setPadding(dp(20), 0, dp(20), 0);
         mSearch.setOnEditorActionListener((view, action, event) -> {
             if (action != EditorInfo.IME_ACTION_SEARCH) return false;
             mMain.removeCallbacks(mApplySearch);
@@ -350,8 +374,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             public void afterTextChanged(Editable text) {}
         });
         LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
-        searchParams.setMargins(dp(18), 0, dp(14), dp(6));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        searchParams.setMargins(dp(14), 0, dp(14), dp(8));
         column.addView(mSearch, searchParams);
 
         // Smart Filter Chips
@@ -363,30 +387,30 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
 
         String[][] chips = {
                 {"all", getString(R.string.zo_filter_all)},
+                {"fav", getString(R.string.zo_filter_fav)},
+                {"video", getString(R.string.zo_filter_videos)},
                 {"camera", getString(R.string.zo_filter_camera)},
                 {"screenshot", getString(R.string.zo_filter_screenshots)},
                 {"download", getString(R.string.zo_filter_downloads)},
-                {"fav", getString(R.string.zo_filter_fav)},
-                {"video", getString(R.string.zo_filter_videos)},
                 {"hdr", getString(R.string.zo_filter_hdr)},
         };
         for (String[] def : chips) {
             TextView tv = new TextView(this);
             tv.setTag(def[0]);
             tv.setText(def[1]);
-            tv.setTextSize(12f);
+            tv.setTextSize(14f);
             tv.setTypeface(null, android.graphics.Typeface.BOLD);
             tv.setGravity(Gravity.CENTER);
-            tv.setPadding(dp(13), dp(6), dp(13), dp(6));
+            tv.setPadding(dp(16), 0, dp(16), 0);
             tv.setOnClickListener(v -> {
-                exitSelectionMode();
+                if (!mPickMultiple) exitSelectionMode();
                 mActiveFilter = def[0];
                 applyFilterAndRefresh();
                 mPhotosRecycler.scrollToPosition(0);
                 updateChipStyles();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(33));
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
             lp.setMarginEnd(dp(7));
             mChipRow.addView(tv, lp);
             mFilterChipViews.add(tv);
@@ -414,13 +438,11 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         contentStack.addView(mPhotosRecycler, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        mEmptyText = new TextView(this);
-        mEmptyText.setGravity(Gravity.CENTER);
-        mEmptyText.setTextSize(14f);
-        mEmptyText.setText(R.string.zo_empty_media);
-        mEmptyText.setVisibility(View.GONE);
-        contentStack.addView(mEmptyText, new FrameLayout.LayoutParams(
+        mEmptyPage = new FrameLayout(this);
+        mEmptyPage.setVisibility(View.GONE);
+        contentStack.addView(mEmptyPage, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setUpGridGestures();
 
         buildDateScroll(contentStack);
 
@@ -460,30 +482,21 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             dockRow.setOrientation(LinearLayout.HORIZONTAL);
             dockRow.setGravity(Gravity.CENTER_VERTICAL);
 
-            mBottomDockCapsule = new LinearLayout(this);
-            mBottomDockCapsule.setOrientation(LinearLayout.HORIZONTAL);
-            mBottomDockCapsule.setPadding(dp(5), dp(5), dp(5), dp(5));
-
-            mNavPhotos = buildDockNavItem(getString(R.string.zo_tab_photos), 0);
-            mNavAlbums = buildDockNavItem(getString(R.string.zo_tab_albums), 1);
-            mNavUtilities = buildDockNavItem(getString(R.string.zo_tab_utilities), 2);
-            mBottomDockCapsule.addView(mNavPhotos, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-            mBottomDockCapsule.addView(mNavAlbums, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-            mBottomDockCapsule.addView(mNavUtilities, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-
-            LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(0, dp(58), 1f);
+            mDock = new ZeroOneDock(this);
+            mDock.addPage(R.drawable.ic_zo_photo_library, getString(R.string.zo_tab_photos));
+            mDock.addPage(R.drawable.ic_zo_photo_album, getString(R.string.zo_tab_albums));
+            mDock.addPage(R.drawable.ic_zo_clean, getString(R.string.zo_tab_clean));
+            mDock.setListener(this::openTab);
+            LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(0, dp(64), 1f);
             capLp.setMarginEnd(dp(10));
-            dockRow.addView(mBottomDockCapsule, capLp);
+            dockRow.addView(mDock, capLp);
 
-            mCameraFab = new TextView(this);
-            mCameraFab.setText("📷");
-            mCameraFab.setTextSize(20f);
-            mCameraFab.setGravity(Gravity.CENTER);
+            mCameraFab = new ImageView(this);
+            mCameraFab.setImageResource(R.drawable.ic_zo_photo_camera);
+            mCameraFab.setScaleType(ImageView.ScaleType.CENTER);
+            mCameraFab.setContentDescription(getString(R.string.zo_open_camera));
             mCameraFab.setOnClickListener(v -> launchCamera());
-            dockRow.addView(mCameraFab, new LinearLayout.LayoutParams(dp(58), dp(58)));
+            dockRow.addView(mCameraFab, new LinearLayout.LayoutParams(dp(64), dp(64)));
 
             FrameLayout.LayoutParams dockLp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -500,6 +513,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                     mUtilsScroll, dockRow, 0, 12f);
         }
 
+        mTools = new GalleryTools(this, mToolsHost, mThumbExec, mUtilsContainer);
         buildSelectionDock();
         mRoot.setFocusableInTouchMode(true);
         setContentView(mRoot);
@@ -556,50 +570,238 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         if (!visible) mDateLabel.setVisibility(View.GONE);
     }
 
-    private TextView buildHeaderCircleBtn(String label) {
-        TextView tv = new TextView(this);
-        tv.setText(label);
-        tv.setTextSize(12.5f);
-        tv.setTypeface(null, android.graphics.Typeface.BOLD);
-        tv.setGravity(Gravity.CENTER);
-        return tv;
-    }
-
-    private TextView buildDockNavItem(String label, int tabIdx) {
-        TextView tv = new TextView(this);
-        tv.setText(label);
-        tv.setTextSize(12f);
-        tv.setTypeface(null, android.graphics.Typeface.BOLD);
-        tv.setGravity(Gravity.CENTER);
-        tv.setOnClickListener(v -> switchTab(tabIdx));
-        return tv;
+    /** From the bottom bar: always the top of that page. */
+    private void openTab(int tab) {
+        if (isLimited()) {
+            mActiveFilter = "all";
+            applyFilterAndRefresh();
+            updateChipStyles();
+        }
+        mToolsPage = GalleryTools.Page.MAIN;
+        switchTab(tab);
     }
 
     private void switchTab(int tab) {
-        if (tab != 0) exitSelectionMode();
+        if (tab != 0) {
+            exitSelectionMode();
+            showSearch(false);
+        }
         mActiveTab = tab;
         mPhotosRecycler.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
-        mEmptyText.setVisibility(tab == 0 && mMediaLoaded && mFilteredMedia.isEmpty()
-                ? View.VISIBLE : View.GONE);
-        mChipScroller.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
-        mSearch.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
+        updateEmptyPage();
         updateDateScroll();
-        mDensityBtn.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
         mAlbumsScroll.setVisibility(tab == 1 ? View.VISIBLE : View.GONE);
         mUtilsScroll.setVisibility(tab == 2 ? View.VISIBLE : View.GONE);
+        if (tab == 1) renderAlbums();
+        if (tab == 2) renderUtilities();
+        updateHeader();
+        if (mDock != null) mDock.setSelected(tab);
+    }
 
-        if (tab == 0) {
-            mHeaderTitle.setText(mActiveFilter.startsWith("album:")
-                    ? mActiveFilter.substring(6)
-                    : getString(R.string.zo_gallery_title));
-        } else if (tab == 1) {
+    /** Whether the Photos page shows an album, or what Clean up found, and not everything. */
+    private boolean isLimited() {
+        return mActiveFilter.startsWith("album:") || mActiveFilter.equals("review");
+    }
+
+    private boolean isSearching() {
+        return mSearch != null && mSearch.getVisibility() == View.VISIBLE;
+    }
+
+    private void updateHeader() {
+        boolean deeper = mActiveTab == 0 ? isLimited()
+                : mActiveTab == 2 && mToolsPage != GalleryTools.Page.MAIN;
+        mPageBack.setEnabled(deeper || isSearching());
+        mHeaderBack.setVisibility(deeper || mPickerMode || isSearching()
+                ? View.VISIBLE : View.GONE);
+        mSearchBtn.setVisibility(mActiveTab == 0 && !isSearching() && !mSelectionMode
+                ? View.VISIBLE : View.GONE);
+        mChipScroller.setVisibility(mActiveTab == 0 && !isLimited() ? View.VISIBLE : View.GONE);
+        if (mSelectionMode && !mSelected.isEmpty()) {
+            updateSelectionTitle();
+        } else if (mActiveTab == 1) {
             mHeaderTitle.setText(R.string.zo_tab_albums);
-            renderAlbums();
+        } else if (mActiveTab == 2) {
+            mHeaderTitle.setText(mToolsPage == GalleryTools.Page.VAULT ? R.string.zo_vault_page
+                    : mToolsPage == GalleryTools.Page.TRASH ? R.string.zo_trash_page
+                    : R.string.zo_tab_clean);
+        } else if (mActiveFilter.equals("review")) {
+            mHeaderTitle.setText(mReviewTitle);
+        } else if (mActiveFilter.startsWith("album:")) {
+            mHeaderTitle.setText(mActiveFilter.substring(6));
         } else {
-            mHeaderTitle.setText(R.string.zo_tab_utilities);
-            renderUtilities();
+            mHeaderTitle.setText(mPickerMode ? R.string.zo_pick_media : R.string.zo_tab_photos);
         }
-        updateDockStyles();
+    }
+
+    private void goBack() {
+        if (isSearching()) {
+            showSearch(false);
+        } else if (mActiveTab == 2) {
+            mVaultUnlocked = false;
+            mToolsPage = GalleryTools.Page.MAIN;
+            switchTab(2);
+        } else if (isLimited()) {
+            int from = mActiveFilter.equals("review") ? 2 : 1;
+            mActiveFilter = "all";
+            applyFilterAndRefresh();
+            updateChipStyles();
+            switchTab(from);
+        }
+    }
+
+    private void showSearch(boolean show) {
+        if (show == isSearching()) return;
+        InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+        mSearch.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            mSearch.requestFocus();
+            mSearch.post(() -> keyboard.showSoftInput(mSearch, 0));
+        } else {
+            keyboard.hideSoftInputFromWindow(mSearch.getWindowToken(), 0);
+            mRoot.requestFocus();
+            mMain.removeCallbacks(mApplySearch);
+            if (mSearch.length() > 0) {
+                mSearch.setText("");
+                mMain.removeCallbacks(mApplySearch);
+                mApplySearch.run();
+            }
+        }
+        updateHeader();
+    }
+
+    /** Says why the Photos page has nothing on it, and offers what helps. */
+    private void updateEmptyPage() {
+        boolean allowed = hasMediaPermission();
+        boolean show = mActiveTab == 0
+                && (allowed ? mMediaLoaded && mFilteredMedia.isEmpty() : mPermissionAsked);
+        mEmptyPage.setVisibility(show ? View.VISIBLE : View.GONE);
+        mEmptyPage.removeAllViews();
+        if (!show) return;
+        View page;
+        if (!allowed) {
+            boolean refused = !ActivityCompat.shouldShowRequestPermissionRationale(
+                    this, mediaPermission());
+            page = GalleryUi.empty(this, R.drawable.ic_zo_no_photo,
+                    getString(R.string.zo_no_access_title), getString(R.string.zo_no_access_text),
+                    getString(refused ? R.string.zo_open_settings : R.string.zo_allow), v -> {
+                        if (refused) openAppSettings(); else ensurePermissionsAndLoad();
+                    });
+        } else if (mSearch.length() > 0) {
+            page = GalleryUi.empty(this, R.drawable.ic_zo_image_search,
+                    getString(R.string.zo_search_no_results), null, null, null);
+        } else if (mActiveFilter.equals("all") && !mPickerMode) {
+            page = GalleryUi.empty(this, R.drawable.ic_zo_photo_library,
+                    getString(R.string.zo_empty_title), getString(R.string.zo_empty_text),
+                    getString(R.string.zo_open_camera), v -> launchCamera());
+        } else {
+            page = GalleryUi.empty(this, R.drawable.ic_zo_photo_library,
+                    getString(R.string.zo_empty_title), null, null, null);
+        }
+        mEmptyPage.addView(page);
+    }
+
+    private void openAppSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private String mediaPermission() {
+        return useGranularMediaPermissions() ? Manifest.permission.READ_MEDIA_IMAGES
+                : Manifest.permission.READ_EXTERNAL_STORAGE;
+    }
+
+    /** Pinching changes the number of columns; sliding after a long press selects. */
+    private void setUpGridGestures() {
+        ScaleGestureDetector pinch = new ScaleGestureDetector(this,
+                new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    private float mScale;
+
+                    @Override
+                    public boolean onScaleBegin(@NonNull ScaleGestureDetector detector) {
+                        mScale = 1f;
+                        return !mSliding;
+                    }
+
+                    @Override
+                    public boolean onScale(@NonNull ScaleGestureDetector detector) {
+                        mScale *= detector.getScaleFactor();
+                        int columns = mGridLayoutManager.getSpanCount();
+                        if (mScale > 1.35f && setColumns(columns - 1)
+                                || mScale < 0.74f && setColumns(columns + 1)) {
+                            mScale = 1f;
+                        }
+                        return true;
+                    }
+                });
+        mPhotosRecycler.addOnItemTouchListener(new RecyclerView.OnItemTouchListener() {
+            @Override
+            public boolean onInterceptTouchEvent(
+                    @NonNull RecyclerView view, @NonNull MotionEvent event) {
+                pinch.onTouchEvent(event);
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    mSlideFrom = -1;
+                    mSliding = false;
+                } else if (action == MotionEvent.ACTION_MOVE && mSlideFrom >= 0
+                        && event.getPointerCount() == 1) {
+                    mSliding = true;
+                    return true;
+                }
+                return event.getPointerCount() > 1;
+            }
+
+            @Override
+            public void onTouchEvent(@NonNull RecyclerView view, @NonNull MotionEvent event) {
+                pinch.onTouchEvent(event);
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_MOVE && mSliding) {
+                    slideTo(event.getX(), event.getY());
+                } else if (action == MotionEvent.ACTION_UP
+                        || action == MotionEvent.ACTION_CANCEL) {
+                    mSlideFrom = -1;
+                    mSliding = false;
+                }
+            }
+
+            @Override
+            public void onRequestDisallowInterceptTouchEvent(boolean disallow) {}
+        });
+    }
+
+    private boolean setColumns(int columns) {
+        if (!ZeroOneGalleryPrefs.setGridColumns(this, columns)) return false;
+        int first = mGridLayoutManager.findFirstVisibleItemPosition();
+        mGridLayoutManager.setSpanCount(columns);
+        mPhotosRecycler.setAdapter(mPhotoAdapter);
+        if (first > 0) mGridLayoutManager.scrollToPositionWithOffset(first, 0);
+        mPhotosRecycler.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        return true;
+    }
+
+    private void slideTo(float x, float y) {
+        int edge = dp(72);
+        if (y < edge) {
+            mPhotosRecycler.scrollBy(0, -dp(10));
+        } else if (y > mPhotosRecycler.getHeight() - mPhotosRecycler.getPaddingBottom() - edge) {
+            mPhotosRecycler.scrollBy(0, dp(10));
+        }
+        View child = mPhotosRecycler.findChildViewUnder(x, y);
+        int row = child == null ? -1 : mPhotosRecycler.getChildAdapterPosition(child);
+        if (row < 0 || !mSelectionMode) return;
+        boolean changed = false;
+        for (int i = Math.min(row, mSlideFrom); i <= Math.max(row, mSlideFrom); i++) {
+            int media = mTimeline.mediaAtRow(i);
+            if (media >= 0) changed |= mSelected.add(mFilteredMedia.get(media).uri);
+        }
+        if (changed) {
+            mPhotosRecycler.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            refreshSelectionVisuals();
+            updateSelectionTitle();
+        }
     }
 
     private void applySurfaces() {
@@ -607,22 +809,17 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         int bg = ZeroOneGalleryStyleEngine.windowBg(this);
         mRoot.setBackgroundColor(bg);
         mHeaderTitle.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-        mEmptyText.setTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
         mSearch.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
         mSearch.setHintTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
-        ZeroOneGalleryStyleEngine.applyCardSurface(mSearch, 18f);
-
-        ZeroOneGalleryStyleEngine.applyPillSurface(mDensityBtn, false);
-        mDensityBtn.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-        ZeroOneGalleryStyleEngine.applyPillSurface(mVaultQuickBtn, false);
-        mVaultQuickBtn.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-
+        ZeroOneGalleryStyleEngine.applyCardSurface(mSearch, 26f);
 
         updateChipStyles();
         updateDockStyles();
         if (mSelectionMode) styleSelectionDock();
         if (mActiveTab == 1) renderAlbums();
         if (mActiveTab == 2) renderUtilities();
+        updateHeader();
+        updateEmptyPage();
     }
 
     private void updateChipStyles() {
@@ -636,27 +833,11 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     }
 
     private void updateDockStyles() {
-        if (mBottomDockCapsule == null) return;
-        ZeroOneGalleryStyleEngine.applyDockCapsule(mBottomDockCapsule);
-        styleDockBtn(mNavPhotos, mActiveTab == 0);
-        styleDockBtn(mNavAlbums, mActiveTab == 1);
-        styleDockBtn(mNavUtilities, mActiveTab == 2);
-        if (mCameraFab != null) {
-            ZeroOneGalleryStyleEngine.applyFabSurface(mCameraFab);
-            mCameraFab.setTextColor(ZeroOneGalleryStyleEngine.onPrimary(this));
-        }
-    }
-
-    private void styleDockBtn(TextView tv, boolean active) {
-        if (tv == null) return;
-        if (active) {
-            ZeroOneGalleryStyleEngine.applyPillSurface(tv, true);
-            tv.setTextColor(ZeroOneGalleryStyleEngine.onPrimaryContainer(this));
-        } else {
-            tv.setBackground(null);
-            tv.setElevation(0f);
-            tv.setTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
-        }
+        if (mDock == null) return;
+        mDock.applyStyle();
+        ZeroOneGalleryStyleEngine.applyFabSurface(mCameraFab);
+        mCameraFab.setImageTintList(
+                ColorStateList.valueOf(ZeroOneGalleryStyleEngine.onPrimary(this)));
     }
 
     private boolean useGranularMediaPermissions() {
@@ -690,8 +871,10 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(
             int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_MEDIA_PERMS && hasMediaPermission()) {
-            reloadMedia();
+        if (requestCode == REQ_MEDIA_PERMS) {
+            mPermissionAsked = true;
+            if (hasMediaPermission()) reloadMedia();
+            updateEmptyPage();
         }
     }
 
@@ -787,20 +970,9 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         pruneSelection();
         mPhotoAdapter.notifyDataSetChanged();
         updateDateScroll();
-        mEmptyText.setText(query.isEmpty() ? R.string.zo_empty_media : R.string.zo_search_no_results);
         if (mMediaLoaded && mFilteredMedia.isEmpty()) reportGridReady();
-        if (mActiveTab == 0 && mSelectionMode) {
-            mEmptyText.setVisibility(mMediaLoaded && mFilteredMedia.isEmpty()
-                    ? View.VISIBLE : View.GONE);
-            updateSelectionTitle();
-        } else if (mActiveTab == 0) {
-            mEmptyText.setVisibility(mMediaLoaded && mFilteredMedia.isEmpty()
-                    ? View.VISIBLE : View.GONE);
-            mHeaderTitle.setText(mActiveFilter.startsWith("album:")
-                    ? mActiveFilter.substring(6)
-                    : (mPickerMode ? getString(R.string.zo_pick_media)
-                            : getString(R.string.zo_gallery_title)));
-        }
+        updateEmptyPage();
+        updateHeader();
     }
 
     private void reportGridReady() {
@@ -825,6 +997,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             case "camera":
                 return item.relativePath.toLowerCase(Locale.ROOT).startsWith("dcim/camera/")
                         || item.bucketName.equalsIgnoreCase("Camera");
+            case "review":
+                return mReviewUris.contains(item.uri);
             case "download":
                 String path = item.relativePath.toLowerCase(Locale.ROOT);
                 return path.startsWith("download/") || path.startsWith("downloads/")
@@ -862,12 +1036,12 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private void renderAlbums() {
         mAlbumsContainer.removeAllViews();
         if (mAlbums.isEmpty()) {
-            TextView empty = new TextView(this);
-            empty.setText(R.string.zo_empty_media);
-            empty.setTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
-            empty.setGravity(Gravity.CENTER);
-            empty.setPadding(0, dp(48), 0, 0);
-            mAlbumsContainer.addView(empty);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.topMargin = dp(120);
+            mAlbumsContainer.addView(GalleryUi.empty(this, R.drawable.ic_zo_photo_album,
+                    getString(R.string.zo_empty_title), getString(R.string.zo_empty_text),
+                    null, null), params);
             return;
         }
 
@@ -902,63 +1076,59 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     private View buildAlbumCard(ZeroOneMediaStore.AlbumSummary album) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        ZeroOneGalleryStyleEngine.applyCardSurface(card, 22f);
-        card.setClipToOutline(true);
+        card.setFocusable(true);
 
-        FrameLayout coverWrap = new FrameLayout(this);
+        FrameLayout coverWrap = new FrameLayout(this) {
+            @Override
+            protected void onMeasure(int width, int height) {
+                super.onMeasure(width, MeasureSpec.makeMeasureSpec(
+                        MeasureSpec.getSize(width), MeasureSpec.EXACTLY));
+            }
+        };
+        GalleryUi.round(coverWrap, 28f);
+        coverWrap.setBackgroundColor(ZeroOneGalleryStyleEngine.surfaceMid(this));
         ImageView cover = new ImageView(this);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        cover.setBackgroundColor(ZeroOneGalleryStyleEngine.surfaceMid(this));
         coverWrap.addView(cover, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(116)));
-
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (album.cover != null) {
             Uri uri = album.cover.uri;
             mThumbExec.execute(() -> {
-                Bitmap bmp = ZeroOneMediaStore.loadThumbnailSync(this, uri, dp(160));
+                Bitmap bmp = ZeroOneMediaStore.loadThumbnailSync(this, uri, dp(200));
                 if (bmp != null) mMain.post(() -> cover.setImageBitmap(bmp));
             });
         }
-
         if (album.pinned) {
-            TextView pin = new TextView(this);
-            pin.setText("📌");
-            pin.setTextSize(11f);
-            pin.setPadding(dp(7), dp(3), dp(7), dp(3));
-            ZeroOneGalleryStyleEngine.applyDarkOverlayPill(pin, 999f);
-            FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.TOP | Gravity.END);
-            pLp.setMargins(0, dp(8), dp(8), 0);
-            coverWrap.addView(pin, pLp);
+            ImageView pin = new ImageView(this);
+            pin.setImageResource(R.drawable.ic_zo_pin);
+            pin.setImageTintList(ColorStateList.valueOf(Color.WHITE));
+            pin.setPadding(dp(6), dp(6), dp(6), dp(6));
+            pin.setBackground(GalleryUi.shape(0x80000000, dp(15)));
+            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(
+                    dp(30), dp(30), Gravity.TOP | Gravity.END);
+            at.setMargins(0, dp(10), dp(10), 0);
+            coverWrap.addView(pin, at);
         }
-        card.addView(coverWrap);
+        card.addView(coverWrap, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        LinearLayout meta = new LinearLayout(this);
-        meta.setOrientation(LinearLayout.VERTICAL);
-        meta.setPadding(dp(12), dp(10), dp(12), dp(12));
-
-        TextView name = new TextView(this);
-        name.setText(album.name);
-        name.setTextSize(14f);
-        name.setTypeface(null, android.graphics.Typeface.BOLD);
-        name.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
+        TextView name = GalleryUi.text(this, album.name, 16f,
+                ZeroOneGalleryStyleEngine.textPrimary(this), true);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
-        meta.addView(name);
-
-        TextView sub = new TextView(this);
-        sub.setText(album.count + " · " + ZeroOneMediaStore.formatBytes(album.totalBytes));
-        sub.setTextSize(11.5f);
-        sub.setTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
-        meta.addView(sub);
-        card.addView(meta);
+        name.setPadding(dp(8), dp(8), dp(8), 0);
+        card.addView(name);
+        TextView count = GalleryUi.text(this, String.valueOf(album.count), 13.5f,
+                ZeroOneGalleryStyleEngine.textSecondary(this), false);
+        count.setPadding(dp(8), 0, dp(8), dp(4));
+        card.addView(count);
 
         card.setOnClickListener(v -> {
             mActiveFilter = album.filterKey;
             applyFilterAndRefresh();
             updateChipStyles();
             switchTab(0);
+            mPhotosRecycler.scrollToPosition(0);
         });
         card.setOnLongClickListener(v -> {
             boolean pinned = ZeroOneGalleryPrefs.togglePinnedAlbum(this, album.name);
@@ -972,273 +1142,81 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     }
 
     private void renderUtilities() {
-        mUtilsContainer.removeAllViews();
+        mTools.render(mToolsPage, mCleanup, mVaultFiles, mVaultUnlocked);
+    }
 
-        // 1. Biometric Private Vault Hero Card
-        LinearLayout vaultCard = new LinearLayout(this);
-        vaultCard.setOrientation(LinearLayout.VERTICAL);
-        vaultCard.setPadding(dp(18), dp(18), dp(18), dp(18));
-        ZeroOneGalleryStyleEngine.applyHeroSurface(vaultCard, 26f);
+    private final GalleryTools.Host mToolsHost = new GalleryTools.Host() {
+        @Override
+        public void review(CharSequence title, List<Uri> uris) {
+            mReviewTitle = title;
+            mReviewUris.clear();
+            mReviewUris.addAll(uris);
+            mActiveFilter = "review";
+            applyFilterAndRefresh();
+            switchTab(0);
+            mPhotosRecycler.scrollToPosition(0);
+        }
 
-        LinearLayout vTop = new LinearLayout(this);
-        vTop.setOrientation(LinearLayout.HORIZONTAL);
-        vTop.setGravity(Gravity.CENTER_VERTICAL);
+        @Override
+        public void trash(List<Uri> uris, boolean trash) {
+            launchMediaStoreIntent(ZeroOneMediaStore.createTrashIntent(
+                    ZeroOneGalleryActivity.this, uris, trash));
+        }
 
-        LinearLayout vCol = new LinearLayout(this);
-        vCol.setOrientation(LinearLayout.VERTICAL);
-        TextView vTitle = new TextView(this);
-        vTitle.setText(getString(R.string.zo_vault_title_count, mVaultFiles.size()));
-        vTitle.setTextSize(16.5f);
-        vTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        vTitle.setTextColor(ZeroOneGalleryStyleEngine.onPrimaryContainer(this));
-        vCol.addView(vTitle);
+        @Override
+        public void deleteForever(List<Uri> uris) {
+            launchMediaStoreIntent(MediaStore.createDeleteRequest(getContentResolver(), uris));
+        }
 
-        TextView vSub = new TextView(this);
-        vSub.setText(mVaultUnlocked ? R.string.zo_vault_unlocked_sub : R.string.zo_vault_locked_sub);
-        vSub.setTextSize(12f);
-        vSub.setTextColor(ZeroOneGalleryStyleEngine.onPrimaryContainer(this));
-        vSub.setPadding(0, dp(3), 0, 0);
-        vCol.addView(vSub);
-        vTop.addView(vCol, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView vBtn = new TextView(this);
-        vBtn.setText(mVaultUnlocked ? R.string.zo_vault_lock : R.string.zo_vault_unlock);
-        vBtn.setTextSize(12f);
-        vBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-        vBtn.setPadding(dp(14), dp(9), dp(14), dp(9));
-        ZeroOneGalleryStyleEngine.applyAccentTile(
-                vBtn, ZeroOneGalleryStyleEngine.primary(this), 999f);
-        vBtn.setTextColor(ZeroOneGalleryStyleEngine.onPrimary(this));
-        vBtn.setOnClickListener(v -> {
-            if (mVaultUnlocked) {
-                mVaultUnlocked = false;
+        @Override
+        public void unlockVault() {
+            ZeroOneVaultManager.authenticate(ZeroOneGalleryActivity.this, () -> {
+                mVaultUnlocked = true;
                 renderUtilities();
-            } else {
-                ZeroOneVaultManager.authenticate(this, () -> {
-                    mVaultUnlocked = true;
-                    renderUtilities();
-                }, () -> Toast.makeText(this, R.string.zo_vault_auth_failed,
-                        Toast.LENGTH_SHORT).show());
-            }
-        });
-        vTop.addView(vBtn);
-        vaultCard.addView(vTop);
-
-        if (mVaultUnlocked) {
-            if (mVaultFiles.isEmpty()) {
-                TextView emptyV = new TextView(this);
-                emptyV.setText(R.string.zo_vault_empty);
-                emptyV.setTextSize(12f);
-                emptyV.setTextColor(ZeroOneGalleryStyleEngine.onPrimaryContainer(this));
-                emptyV.setPadding(0, dp(10), 0, 0);
-                vaultCard.addView(emptyV);
-            } else {
-                for (File f : mVaultFiles) {
-                    LinearLayout itemRow = new LinearLayout(this);
-                    itemRow.setOrientation(LinearLayout.HORIZONTAL);
-                    itemRow.setGravity(Gravity.CENTER_VERTICAL);
-                    itemRow.setPadding(0, dp(10), 0, 0);
-
-                    TextView fn = new TextView(this);
-                    fn.setText("• " + f.getName());
-                    fn.setTextSize(12.5f);
-                    fn.setSingleLine(true);
-                    fn.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-                    fn.setTextColor(ZeroOneGalleryStyleEngine.onPrimaryContainer(this));
-                    fn.setOnClickListener(v -> openVaultFile(f));
-                    itemRow.addView(fn, new LinearLayout.LayoutParams(
-                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                    TextView rest = new TextView(this);
-                    rest.setText(R.string.zo_restore);
-                    rest.setTextSize(11.5f);
-                    rest.setTypeface(null, android.graphics.Typeface.BOLD);
-                    rest.setPadding(dp(11), dp(6), dp(11), dp(6));
-                    ZeroOneGalleryStyleEngine.applyPillSurface(rest, false);
-                    rest.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-                    rest.setOnClickListener(v -> mLoadExec.execute(() -> {
-                        boolean ok = ZeroOneVaultManager.restoreFromVault(this, f);
-                        mMain.post(() -> {
-                            Toast.makeText(this,
-                                    ok ? R.string.zo_restored_toast : R.string.zo_action_failed,
-                                    Toast.LENGTH_SHORT).show();
-                            reloadMedia();
-                        });
-                    }));
-                    itemRow.addView(rest);
-                    vaultCard.addView(itemRow);
-                }
-            }
+            }, () -> Toast.makeText(ZeroOneGalleryActivity.this, R.string.zo_vault_auth_failed,
+                    Toast.LENGTH_SHORT).show());
         }
-        mUtilsContainer.addView(vaultCard, utilCardLp());
 
-        // 2. Privacy Share Toggle Card
-        mUtilsContainer.addView(buildSwitchCard(
-                getString(R.string.zo_privacy_share_title),
-                getString(R.string.zo_privacy_share_desc),
-                ZeroOneGalleryPrefs.isPrivacyStripEnabled(this),
-                (btn, checked) -> ZeroOneGalleryPrefs.setPrivacyStripEnabled(this, checked)),
-                utilCardLp());
-
-        // 3. Duplicate & Burst Cleaner
-        int dupCount = mCleanup.duplicateUris.size();
-        mUtilsContainer.addView(buildActionToolCard(
-                getString(R.string.zo_dup_media_title),
-                dupCount == 0
-                        ? getString(R.string.zo_dup_media_clean)
-                        : getString(R.string.zo_dup_media_found, dupCount,
-                                ZeroOneMediaStore.formatBytes(mCleanup.duplicateBytes)),
-                dupCount == 0 ? getString(R.string.zo_clean_label)
-                        : getString(R.string.zo_trash_btn, dupCount),
-                dupCount > 0,
-                () -> launchMediaStoreIntent(
-                        ZeroOneMediaStore.createTrashIntent(this, mCleanup.duplicateUris, true))),
-                utilCardLp());
-
-        // 4. Old Screenshot Sweeper
-        int ssCount = mCleanup.oldScreenshotUris.size();
-        mUtilsContainer.addView(buildActionToolCard(
-                getString(R.string.zo_ss_sweeper_title),
-                ssCount == 0
-                        ? getString(R.string.zo_ss_sweeper_clean)
-                        : getString(R.string.zo_ss_sweeper_found, ssCount,
-                                ZeroOneMediaStore.formatBytes(mCleanup.oldScreenshotBytes)),
-                ssCount == 0 ? getString(R.string.zo_clean_label)
-                        : getString(R.string.zo_trash_btn, ssCount),
-                ssCount > 0,
-                () -> launchMediaStoreIntent(
-                        ZeroOneMediaStore.createTrashIntent(
-                                this, mCleanup.oldScreenshotUris, true))),
-                utilCardLp());
-
-        // 5. Native 30-Day Recycle Bin
-        int trashCount = mCleanup.trashedUris.size();
-        mUtilsContainer.addView(buildActionToolCard(
-                getString(R.string.zo_trash_title),
-                trashCount == 0
-                        ? getString(R.string.zo_trash_empty)
-                        : getString(R.string.zo_trash_count, trashCount),
-                trashCount == 0 ? getString(R.string.zo_empty_label)
-                        : getString(R.string.zo_restore_all),
-                trashCount > 0,
-                () -> launchMediaStoreIntent(
-                        ZeroOneMediaStore.createTrashIntent(this, mCleanup.trashedUris, false))),
-                utilCardLp());
-
-        // 6. UI style (moved here from the header pill).
-        mUtilsContainer.addView(buildSwitchCard(
-                getString(R.string.zo_soft_depth_title),
-                getString(R.string.zo_soft_depth_summary),
-                ZeroOneGalleryPrefs.isSoftDepth(this),
-                (btn, checked) -> {
-                    if (checked != ZeroOneGalleryPrefs.isSoftDepth(this)) {
-                        ZeroOneGalleryPrefs.toggleUiStyle(this);
-                    }
-                    applySurfaces();
-                    mUtilsContainer.post(this::renderUtilities);
-                }),
-                utilCardLp());
-
-        // 7. AMOLED Pure Black: the system setting (Settings > Dark theme > Pure black). The
-        // switch only shows its state; the card opens that screen.
-        View pureBlackCard = buildSwitchCard(
-                getString(R.string.zo_amoled_title),
-                getString(R.string.zo_amoled_summary),
-                ZeroOneGalleryStyleEngine.isAmoled(this),
-                null);
-        View pureBlackSwitch = ((ViewGroup) pureBlackCard).getChildAt(
-                ((ViewGroup) pureBlackCard).getChildCount() - 1);
-        pureBlackSwitch.setClickable(false);
-        pureBlackSwitch.setFocusable(false);
-        pureBlackCard.setOnClickListener(
-                v -> ZeroOneGalleryStyleEngine.openPureBlackSettings(this));
-        mUtilsContainer.addView(pureBlackCard, utilCardLp());
-    }
-
-    private View buildSwitchCard(
-            String title, String desc, boolean checked,
-            android.widget.CompoundButton.OnCheckedChangeListener listener) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(16), dp(15), dp(16), dp(15));
-        ZeroOneGalleryStyleEngine.applyCardSurface(card, 24f);
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        TextView t = new TextView(this);
-        t.setText(title);
-        t.setTextSize(14.5f);
-        t.setTypeface(null, android.graphics.Typeface.BOLD);
-        t.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-        col.addView(t);
-
-        TextView d = new TextView(this);
-        d.setText(desc);
-        d.setTextSize(12f);
-        d.setTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
-        d.setPadding(0, dp(2), 0, 0);
-        col.addView(d);
-        card.addView(col, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        Switch sw = new Switch(this);
-        sw.setChecked(checked);
-        sw.setOnCheckedChangeListener(listener);
-        card.addView(sw);
-        return card;
-    }
-
-    private View buildActionToolCard(
-            String title, String desc, String ctaText, boolean actionable, Runnable onClick) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(16), dp(15), dp(16), dp(15));
-        ZeroOneGalleryStyleEngine.applyCardSurface(card, 24f);
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        TextView t = new TextView(this);
-        t.setText(title);
-        t.setTextSize(14.5f);
-        t.setTypeface(null, android.graphics.Typeface.BOLD);
-        t.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-        col.addView(t);
-
-        TextView d = new TextView(this);
-        d.setText(desc);
-        d.setTextSize(12f);
-        d.setTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
-        d.setPadding(0, dp(2), 0, 0);
-        col.addView(d);
-        card.addView(col, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView btn = new TextView(this);
-        btn.setText(ctaText);
-        btn.setTextSize(12f);
-        btn.setTypeface(null, android.graphics.Typeface.BOLD);
-        btn.setPadding(dp(13), dp(8), dp(13), dp(8));
-        if (actionable) {
-            ZeroOneGalleryStyleEngine.applyAccentTile(
-                    btn, ZeroOneGalleryStyleEngine.primary(this), 999f);
-            btn.setTextColor(ZeroOneGalleryStyleEngine.onPrimary(this));
-            btn.setOnClickListener(v -> onClick.run());
-        } else {
-            ZeroOneGalleryStyleEngine.applyPillSurface(btn, false);
-            btn.setTextColor(ZeroOneGalleryStyleEngine.successText(this));
+        @Override
+        public void openVaultFile(File file) {
+            ZeroOneGalleryActivity.this.openVaultFile(file);
         }
-        card.addView(btn);
-        return card;
-    }
+
+        @Override
+        public void restoreVaultFile(File file) {
+            mLoadExec.execute(() -> {
+                boolean ok = ZeroOneVaultManager.restoreFromVault(
+                        ZeroOneGalleryActivity.this, file);
+                mMain.post(() -> {
+                    Toast.makeText(ZeroOneGalleryActivity.this,
+                            ok ? R.string.zo_restored_toast : R.string.zo_action_failed,
+                            Toast.LENGTH_SHORT).show();
+                    reloadMedia();
+                });
+            });
+        }
+
+        @Override
+        public void open(GalleryTools.Page page) {
+            mToolsPage = page;
+            switchTab(2);
+            mUtilsScroll.scrollTo(0, 0);
+        }
+
+        @Override
+        public void onStyleChanged() {
+            applySurfaces();
+        }
+    };
 
     private void launchMediaStoreIntent(PendingIntent pi) {
+        launchMediaStoreIntent(pi, REQ_MEDIASTORE_ACTION);
+    }
+
+    private void launchMediaStoreIntent(PendingIntent pi, int request) {
         if (pi == null) return;
         try {
-            startIntentSenderForResult(
-                    pi.getIntentSender(), REQ_MEDIASTORE_ACTION, null, 0, 0, 0);
+            startIntentSenderForResult(pi.getIntentSender(), request, null, 0, 0, 0);
         } catch (IntentSender.SendIntentException e) {
             Toast.makeText(this, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
         }
@@ -1248,6 +1226,10 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_MEDIASTORE_ACTION && resultCode == Activity.RESULT_OK) {
+            exitSelectionMode();
+            reloadMedia();
+        } else if (requestCode == REQ_VAULT_TRASH) {
+            // Kept in both places if the originals were not let go
             exitSelectionMode();
             reloadMedia();
         }
@@ -1298,6 +1280,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         long[] sizes = new long[end - start];
         int[] widths = new int[end - start];
         int[] heights = new int[end - start];
+        long[] dates = new long[end - start];
 
         for (int i = start; i < end; i++) {
             ZeroOneMediaStore.MediaItem m = mFilteredMedia.get(i);
@@ -1310,6 +1293,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             sizes[idx] = m.sizeBytes;
             widths[idx] = m.width;
             heights[idx] = m.height;
+            dates[idx] = m.dateTakenMs;
         }
 
         Intent viewer = new Intent(this, ZeroOneViewerActivity.class);
@@ -1322,6 +1306,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         viewer.putExtra(ZeroOneViewerActivity.EXTRA_SIZES, sizes);
         viewer.putExtra(ZeroOneViewerActivity.EXTRA_WIDTHS, widths);
         viewer.putExtra(ZeroOneViewerActivity.EXTRA_HEIGHTS, heights);
+        viewer.putExtra(ZeroOneViewerActivity.EXTRA_DATES, dates);
         viewer.putExtra(ZeroOneViewerActivity.EXTRA_INDEX, position - start);
         Rect visibleBounds = new Rect();
         if (!item.isVideo && thumbnail.getDrawable() != null
@@ -1351,27 +1336,10 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         mSelectionDock.setGravity(Gravity.CENTER_VERTICAL);
         mSelectionDock.setPadding(dp(5), dp(5), dp(5), dp(5));
         mSelectionDock.setVisibility(View.GONE);
-
-        mSelCancelBtn = buildSelectionAction("✕", v -> exitSelectionMode());
-        mSelectionDock.addView(mSelCancelBtn, new LinearLayout.LayoutParams(
-                dp(48), ViewGroup.LayoutParams.MATCH_PARENT));
-        mSelAllBtn = buildSelectionAction(getString(R.string.zo_select_all), v -> selectAll());
-        mSelectionDock.addView(mSelAllBtn, selectionItemLp());
-        if (mPickerMode) {
-            mSelDoneBtn = buildSelectionAction(getString(R.string.zo_action_done),
-                    v -> returnPickedSelection());
-            mSelectionDock.addView(mSelDoneBtn, selectionItemLp());
-        } else {
-            mSelShareBtn = buildSelectionAction(getString(R.string.zo_action_share),
-                    v -> shareSelection());
-            mSelectionDock.addView(mSelShareBtn, selectionItemLp());
-            mSelTrashBtn = buildSelectionAction(getString(R.string.zo_action_trash),
-                    v -> trashSelection());
-            mSelectionDock.addView(mSelTrashBtn, selectionItemLp());
-        }
+        styleSelectionDock();
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(58), Gravity.BOTTOM);
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(68), Gravity.BOTTOM);
         lp.setMargins(dp(14), 0, dp(14), dp(16));
         // Swallow touches between the buttons so they never reach the tab dock underneath.
         mSelectionDock.setClickable(true);
@@ -1385,32 +1353,36 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         }
     }
 
-    private TextView buildSelectionAction(String label, View.OnClickListener listener) {
-        TextView tv = new TextView(this);
-        tv.setText(label);
-        tv.setTextSize(12.5f);
-        tv.setTypeface(null, android.graphics.Typeface.BOLD);
-        tv.setGravity(Gravity.CENTER);
-        tv.setOnClickListener(listener);
-        return tv;
-    }
-
-    private LinearLayout.LayoutParams selectionItemLp() {
-        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-    }
-
+    /** The actions, in the colors of now. */
     private void styleSelectionDock() {
         if (mSelectionDock == null) return;
+        mSelectionDock.removeAllViews();
         ZeroOneGalleryStyleEngine.applyDockCapsule(mSelectionDock);
-        int text = ZeroOneGalleryStyleEngine.textPrimary(this);
-        if (mSelCancelBtn != null) mSelCancelBtn.setTextColor(text);
-        if (mSelAllBtn != null) mSelAllBtn.setTextColor(text);
-        if (mSelShareBtn != null) mSelShareBtn.setTextColor(text);
-        if (mSelTrashBtn != null) mSelTrashBtn.setTextColor(0xFFFF5A67);
-        if (mSelDoneBtn != null) {
-            ZeroOneGalleryStyleEngine.applyPillSurface(mSelDoneBtn, true);
-            mSelDoneBtn.setTextColor(ZeroOneGalleryStyleEngine.onPrimaryContainer(this));
+        if (mPickerMode) {
+            mSelDoneBtn = GalleryUi.button(this, "", true);
+            mSelDoneBtn.setOnClickListener(v -> returnPickedSelection());
+            mSelectionDock.addView(mSelDoneBtn, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            updateSelectionTitle();
+            return;
         }
+        int text = ZeroOneGalleryStyleEngine.textPrimary(this);
+        addSelectionAction(R.drawable.ic_zo_close, R.string.zo_close, text,
+                v -> exitSelectionMode());
+        addSelectionAction(R.drawable.ic_zo_select_all, R.string.zo_filter_all, text,
+                v -> selectAll());
+        addSelectionAction(R.drawable.ic_zo_share, R.string.zo_action_share, text,
+                v -> shareSelection());
+        addSelectionAction(R.drawable.ic_zo_lock, R.string.zo_action_vault, text,
+                v -> moveSelectionToVault());
+        addSelectionAction(R.drawable.ic_zo_delete, R.string.zo_action_trash,
+                ZeroOneGalleryStyleEngine.dangerText(this), v -> trashSelection());
+    }
+
+    private void addSelectionAction(int icon, int label, int tint, View.OnClickListener listener) {
+        mSelectionDock.addView(GalleryUi.tile(this, icon, getString(label), Color.TRANSPARENT,
+                tint, listener), new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
     }
 
     private void enterSelectionMode() {
@@ -1426,14 +1398,18 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         }
         styleSelectionDock();
         mSelectionDock.setVisibility(View.VISIBLE);
-        mDensityBtn.setVisibility(View.GONE);
-        mVaultQuickBtn.setVisibility(View.GONE);
         updateDateScroll();
+        updateHeader();
         updateSelectionTitle();
     }
 
     private void exitSelectionMode() {
         if (!mSelectionMode) return;
+        if (mPickMultiple) {
+            // Choosing is all this screen is for
+            finish();
+            return;
+        }
         mSelectionMode = false;
         mSelected.clear();
         mSelectionBack.setEnabled(false);
@@ -1442,15 +1418,8 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             mDockRow.setAlpha(1f);
             mDockRow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         }
-        mVaultQuickBtn.setVisibility(View.VISIBLE);
-        mDensityBtn.setVisibility(mActiveTab == 0 ? View.VISIBLE : View.GONE);
         updateDateScroll();
-        if (mActiveTab == 0) {
-            mHeaderTitle.setText(mActiveFilter.startsWith("album:")
-                    ? mActiveFilter.substring(6)
-                    : (mPickerMode ? getString(R.string.zo_pick_media)
-                            : getString(R.string.zo_gallery_title)));
-        }
+        updateHeader();
         refreshSelectionVisuals();
     }
 
@@ -1459,7 +1428,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         Uri uri = mFilteredMedia.get(position).uri;
         if (!mSelected.remove(uri)) mSelected.add(uri);
         mPhotoAdapter.notifyItemChanged(mTimeline.rowOfMedia(position), PAYLOAD_SELECTION);
-        if (mSelected.isEmpty()) {
+        if (mSelected.isEmpty() && !mPickMultiple) {
             exitSelectionMode();
         } else {
             updateSelectionTitle();
@@ -1474,7 +1443,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             for (ZeroOneMediaStore.MediaItem m : mFilteredMedia) mSelected.add(m.uri);
         }
         refreshSelectionVisuals();
-        if (mSelected.isEmpty()) {
+        if (mSelected.isEmpty() && !mPickMultiple) {
             exitSelectionMode();
         } else {
             updateSelectionTitle();
@@ -1487,7 +1456,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         Set<Uri> visible = new HashSet<>();
         for (ZeroOneMediaStore.MediaItem m : mFilteredMedia) visible.add(m.uri);
         mSelected.retainAll(visible);
-        if (mSelected.isEmpty()) {
+        if (mSelected.isEmpty() && !mPickMultiple) {
             exitSelectionMode();
         } else {
             updateSelectionTitle();
@@ -1495,11 +1464,26 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     }
 
     private void updateSelectionTitle() {
-        mHeaderTitle.setText(getString(R.string.zo_selected_count, mSelected.size()));
-        if (mSelAllBtn != null) {
-            mSelAllBtn.setText(mSelected.size() == mFilteredMedia.size()
-                    ? R.string.zo_select_none : R.string.zo_select_all);
+        if (mPickerMode) {
+            if (mSelDoneBtn != null) {
+                mSelDoneBtn.setText(mSelected.isEmpty() ? getString(R.string.zo_action_done)
+                        : getString(R.string.zo_action_done) + " · " + mSelected.size());
+                mSelDoneBtn.setEnabled(!mSelected.isEmpty());
+                mSelDoneBtn.setAlpha(mSelected.isEmpty() ? 0.5f : 1f);
+            }
+            return;
         }
+        long bytes = 0;
+        for (ZeroOneMediaStore.MediaItem item : selectedItems()) bytes += item.sizeBytes;
+        String size = " · " + ZeroOneMediaStore.formatBytes(bytes);
+        SpannableStringBuilder title = new SpannableStringBuilder(
+                getString(R.string.zo_selected_count, mSelected.size()));
+        int from = title.length();
+        title.append(size);
+        title.setSpan(new RelativeSizeSpan(0.55f), from, title.length(), 0);
+        title.setSpan(new ForegroundColorSpan(ZeroOneGalleryStyleEngine.textSecondary(this)),
+                from, title.length(), 0);
+        mHeaderTitle.setText(title);
     }
 
     private void bindSelectionState(PhotoGridAdapter.VH h, Uri uri) {
@@ -1516,12 +1500,13 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         bg.setShape(GradientDrawable.OVAL);
         if (selected) {
             bg.setColor(ZeroOneGalleryStyleEngine.primary(this));
-            h.check.setText("✓");
-            h.check.setTextColor(ZeroOneGalleryStyleEngine.onPrimary(this));
+            h.check.setImageResource(R.drawable.ic_zo_check);
+            h.check.setImageTintList(
+                    ColorStateList.valueOf(ZeroOneGalleryStyleEngine.onPrimary(this)));
         } else {
             bg.setColor(0x66000000);
             bg.setStroke(dp(2), Color.WHITE);
-            h.check.setText("");
+            h.check.setImageDrawable(null);
         }
         h.check.setBackground(bg);
         h.thumb.setAlpha(selected ? 0.72f : 1f);
@@ -1538,43 +1523,32 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
     }
 
     private void shareSelection() {
+        List<GalleryShareSheet.Item> items = new ArrayList<>();
+        for (ZeroOneMediaStore.MediaItem m : selectedItems()) {
+            items.add(new GalleryShareSheet.Item(m.uri, m.mimeType, m.isVideo));
+        }
+        if (items.isEmpty()) return;
+        mShareSheet = GalleryShareSheet.show(this, mRoot, mLoadExec, items, () -> {});
+    }
+
+    private void moveSelectionToVault() {
         List<ZeroOneMediaStore.MediaItem> items = selectedItems();
         if (items.isEmpty()) return;
         mLoadExec.execute(() -> {
-            // Same per-item path as the viewer, so Privacy Share still strips EXIF and GPS.
-            ArrayList<Uri> streams = new ArrayList<>(items.size());
-            boolean anyImage = false;
-            boolean anyVideo = false;
+            List<Uri> copied = new ArrayList<>();
             for (ZeroOneMediaStore.MediaItem m : items) {
-                Intent one = ZeroOnePrivacyShare.buildShareIntent(
-                        this, m.uri, m.mimeType, m.isVideo);
-                Uri stream = one.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
-                streams.add(stream != null ? stream : m.uri);
-                if (m.isVideo) anyVideo = true; else anyImage = true;
+                if (ZeroOneVaultManager.copyToVault(this, m.uri, m.displayName) != null) {
+                    copied.add(m.uri);
+                }
             }
-            final boolean hasImage = anyImage;
-            String type = hasImage && anyVideo ? "*/*" : (anyVideo ? "video/*" : "image/*");
             mMain.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                Intent send;
-                if (streams.size() == 1) {
-                    send = new Intent(Intent.ACTION_SEND);
-                    send.putExtra(Intent.EXTRA_STREAM, streams.get(0));
-                } else {
-                    send = new Intent(Intent.ACTION_SEND_MULTIPLE);
-                    send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams);
-                }
-                send.setType(type);
-                send.setClipData(buildClipData(streams));
-                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                if (hasImage && ZeroOneGalleryPrefs.isPrivacyStripEnabled(this)) {
-                    Toast.makeText(this, R.string.zo_privacy_share_toast,
-                            Toast.LENGTH_SHORT).show();
-                }
-                try {
-                    startActivity(Intent.createChooser(send, getString(R.string.zo_action_share)));
-                } catch (Exception e) {
-                    Toast.makeText(this, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, copied.size() == items.size()
+                        ? R.string.zo_vault_moved_toast : R.string.zo_action_failed,
+                        Toast.LENGTH_SHORT).show();
+                if (!copied.isEmpty()) {
+                    launchMediaStoreIntent(ZeroOneMediaStore.createTrashIntent(
+                            this, copied, true), REQ_VAULT_TRASH);
                 }
             });
         });
@@ -1610,13 +1584,6 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         return clip;
     }
 
-    private LinearLayout.LayoutParams utilCardLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(11);
-        return lp;
-    }
-
     private int dp(float v) {
         return ZeroOneGalleryStyleEngine.dpInt(this, v);
     }
@@ -1628,12 +1595,12 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             final FrameLayout box;
             final ImageView thumb;
             final TextView badge;
-            final TextView fav;
-            final TextView check;
+            final ImageView fav;
+            final ImageView check;
             Uri boundUri;
             Future<?> thumbnailLoad;
 
-            VH(FrameLayout root, ImageView img, TextView b, TextView f, TextView c) {
+            VH(FrameLayout root, ImageView img, TextView b, ImageView f, ImageView c) {
                 super(root);
                 box = root;
                 thumb = img;
@@ -1648,7 +1615,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             if (viewType == HEADING) {
                 TextView heading = new TextView(ZeroOneGalleryActivity.this);
-                heading.setTextSize(13);
+                heading.setTextSize(14);
                 heading.setTypeface(null, android.graphics.Typeface.BOLD);
                 heading.setPadding(dp(6), dp(12), dp(6), dp(4));
                 androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
@@ -1679,7 +1646,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
             TextView badge = new TextView(ZeroOneGalleryActivity.this);
-            badge.setTextSize(9.5f);
+            badge.setTextSize(12f);
             badge.setTypeface(null, android.graphics.Typeface.BOLD);
             badge.setTextColor(Color.WHITE);
             badge.setPadding(dp(6), dp(2), dp(6), dp(2));
@@ -1693,22 +1660,18 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
             bLp.setMargins(dp(6), 0, 0, dp(6));
             box.addView(badge, bLp);
 
-            TextView check = new TextView(ZeroOneGalleryActivity.this);
-            check.setGravity(Gravity.CENTER);
-            check.setTextSize(12f);
-            check.setTypeface(null, android.graphics.Typeface.BOLD);
+            ImageView check = new ImageView(ZeroOneGalleryActivity.this);
+            check.setPadding(dp(3), dp(3), dp(3), dp(3));
             check.setVisibility(View.GONE);
             FrameLayout.LayoutParams cLp = new FrameLayout.LayoutParams(
                     dp(24), dp(24), Gravity.TOP | Gravity.END);
             cLp.setMargins(0, dp(6), dp(6), 0);
 
-            TextView fav = new TextView(ZeroOneGalleryActivity.this);
-            fav.setText("♥");
-            fav.setTextSize(11f);
-            fav.setTextColor(0xFFFF6B81);
+            ImageView fav = new ImageView(ZeroOneGalleryActivity.this);
+            fav.setImageResource(R.drawable.ic_zo_favorite);
+            fav.setImageTintList(ColorStateList.valueOf(Color.WHITE));
             FrameLayout.LayoutParams fLp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM | Gravity.END);
+                    dp(18), dp(18), Gravity.BOTTOM | Gravity.END);
             fLp.setMargins(0, 0, dp(7), dp(5));
             box.addView(fav, fLp);
             box.addView(check, cLp);
@@ -1759,6 +1722,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                 h.badge.setVisibility(View.GONE);
             }
             h.fav.setVisibility(item.isFavorite ? View.VISIBLE : View.GONE);
+            h.box.setContentDescription(item.displayName);
 
             final Uri targetUri = item.uri;
             final int thumbPx = dp(140);
@@ -1794,6 +1758,7 @@ public class ZeroOneGalleryActivity extends AppCompatActivity {
                 int pos = mTimeline.mediaAtRow(h.getBindingAdapterPosition());
                 if (pos < 0) return false;
                 if (mPickerMode && !mPickMultiple) return false;
+                mSlideFrom = h.getBindingAdapterPosition();
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 if (!mSelectionMode) {
                     enterSelectionMode();

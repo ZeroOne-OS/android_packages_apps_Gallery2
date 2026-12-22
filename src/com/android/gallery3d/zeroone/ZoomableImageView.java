@@ -26,6 +26,8 @@ final class ZoomableImageView extends ImageView {
         boolean dragPastPhotoEdge(float distance);
         void finishPageDrag(boolean cancelled);
         void dismissPhoto();
+        /** The photo was swiped up. */
+        void showDetails();
     }
 
     private static final float MAX_ZOOM = 4f;
@@ -52,6 +54,7 @@ final class ZoomableImageView extends ImageView {
     private boolean mHadMultiplePointers;
     private boolean mPaging;
     private boolean mDismissDrag;
+    private boolean mSwipedUp;
     private boolean mDoubleTap;
     private boolean mQuickScale;
     private float mDismissOffset;
@@ -272,6 +275,7 @@ final class ZoomableImageView extends ImageView {
             mPanScroller.forceFinished(true);
             mHadMultiplePointers = false;
             mDismissDrag = false;
+            mSwipedUp = false;
             mDoubleTap = false;
             updateMatrix();
         } else if (mPaging) {
@@ -342,6 +346,10 @@ final class ZoomableImageView extends ImageView {
             mDismissDrag = true;
             mDismissOffset = Math.max(0, dragY);
             updateMatrix();
+        } else if (mGestureActions != null && !mHadMultiplePointers && !mSwipedUp
+                && !horizontal && dragY < -mTouchSlop * 4f) {
+            mSwipedUp = true;
+            mGestureActions.showDetails();
         }
     }
 

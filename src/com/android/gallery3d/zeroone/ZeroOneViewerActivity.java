@@ -9,26 +9,34 @@ import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.IntentSender;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.Matrix;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
+import android.text.format.DateUtils;
 import android.util.SparseArray;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.Switch;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -42,15 +50,17 @@ import com.android.gallery3d.app.TrimVideo;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.zeroone.support.appstyle.ZeroOneSheet;
 
 /**
- * Full-screen immersive Photo & Video Viewer for ZeroOne Gallery 2.0:
- * - Pinch-to-zoom & double-tap zoom for photos; native playback + TrimVideo handoff for videos
- * - Interactive EXIF Inspector bottom sheet + Privacy Share (strip GPS & EXIF) toggle
- * - 1-tap Share, ZeroOne Studio Editor, Biometric Vault lock, Favorite, and 30-day Trash
+ * Shows one picture or video at a time.
+ *
+ * <p>Swiping sideways goes to the next one, down goes back and up shows the details. A tap hides
+ * everything but the picture. A video plays at double speed while it is held.
  */
 public class ZeroOneViewerActivity extends AppCompatActivity {
 
@@ -62,6 +72,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     public static final String EXTRA_SIZES = "zo_sizes";
     public static final String EXTRA_WIDTHS = "zo_widths";
     public static final String EXTRA_HEIGHTS = "zo_heights";
+    public static final String EXTRA_DATES = "zo_dates";
     public static final String EXTRA_INDEX = "zo_index";
     public static final String EXTRA_DISPLAY_NAME = "zo_display_name";
     public static final String EXTRA_FROM_VAULT = "zo_from_vault";
@@ -84,6 +95,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     private long[] mSizes;
     private int[] mWidths;
     private int[] mHeights;
+    private long[] mDates;
     private int mIndex = 0;
     private boolean mFromVault = false;
     private int mGridThumbSize;
@@ -93,16 +105,24 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     private int mPagerState = ViewPager.SCROLL_STATE_IDLE;
     private boolean mResettingPager;
     private VideoView mVideoView;
-    private TextView mMetaPill;
-    private TextView mFavBtn;
-    private TextView mPrevBtn;
-    private TextView mNextBtn;
-    private TextView mEditBtn;
-    private LinearLayout mExifSheet;
-    private TextView mExifTitle;
-    private TextView mExifSub;
-    private TextView mExifBody;
-
+    private FrameLayout mRoot;
+    private TextView mTitle;
+    private TextView mSubtitle;
+    private ImageView mFavBtn;
+    private ZeroOneSheet mSheet;
+    private TextView mPlace;
+    private TextView mCamera;
+    private TextView mSizeText;
+    private View mPlaceRow;
+    private View mCameraRow;
+    private LinearLayout mTimeRow;
+    private SeekBar mSeek;
+    private TextView mTimeNow;
+    private TextView mTimeAll;
+    private ImageView mPlayBtn;
+    private MediaPlayer mPlayer;
+    private boolean mSeeking;
+    private boolean mMuted;
     private Future<?> mExifTask;
     private final Runnable mRequestDetail = this::loadVisibleDetail;
     private Future<?> mDetailTask;
@@ -111,10 +131,8 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     private Uri mVaultMoveUri;
     private LinearLayout mTopBar;
     private LinearLayout mDock;
-    private TextView mFilmstripButton;
     private RecyclerView mFilmstrip;
     private FilmstripAdapter mFilmstripAdapter;
-    private boolean mShowFilmstrip;
     private boolean mShowControls = true;
     private int mPageDragStartX;
 
@@ -143,7 +161,21 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
                 public void dismissPhoto() {
                     finish();
                 }
+
+                @Override
+                public void showDetails() {
+                    toggleDetails();
+                }
             };
+
+    private final OnBackPressedCallback mCloseSheet = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            if (mSheet != null) mSheet.close();
+        }
+    };
+
+    private final Runnable mTick = this::updateTime;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -156,6 +188,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
             finish();
             return;
         }
+        getOnBackPressedDispatcher().addCallback(this, mCloseSheet);
         buildUi();
         resetPager();
     }
@@ -191,6 +224,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
             mSizes = intent.getLongArrayExtra(EXTRA_SIZES);
             mWidths = intent.getIntArrayExtra(EXTRA_WIDTHS);
             mHeights = intent.getIntArrayExtra(EXTRA_HEIGHTS);
+            mDates = intent.getLongArrayExtra(EXTRA_DATES);
             mIndex = Math.max(0, Math.min(mUris.size() - 1, intent.getIntExtra(EXTRA_INDEX, 0)));
         } else if (intent.getData() != null) {
             mUris.add(intent.getData().toString());
@@ -204,13 +238,15 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
             mSizes = new long[]{0L};
             mWidths = new int[]{0};
             mHeights = new int[]{0};
+            mDates = new long[]{0L};
             mIndex = 0;
         }
     }
 
     private void buildUi() {
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF050608);
+        root.setBackgroundColor(Color.BLACK);
+        mRoot = root;
 
         mPager = new ViewPager(this);
         mPager.setPageMargin(dp(12));
@@ -243,149 +279,94 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(dp(12), dp(14), dp(12), dp(8));
 
-        TextView back = buildTopPill("←");
-        back.setOnClickListener(v -> finish());
+        ImageView back = roundButton(R.drawable.ic_zo_arrow_back, R.string.zo_back,
+                v -> finish());
         topBar.addView(back);
 
-        mMetaPill = buildTopPill("Media ⓘ");
-        mMetaPill.setOnClickListener(v -> toggleExifSheet());
-        LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
-                0, dp(38), 1f);
-        metaLp.setMargins(dp(8), 0, dp(8), 0);
-        mMetaPill.setSingleLine(true);
-        topBar.addView(mMetaPill, metaLp);
-
-        mFavBtn = buildTopPill("♥");
-        mFavBtn.setOnClickListener(v -> toggleFavorite());
-        topBar.addView(mFavBtn);
-        if (mUris.size() > 1) {
-            mFilmstripButton = buildTopPill("▦");
-            mFilmstripButton.setContentDescription(getString(R.string.zo_viewer_filmstrip));
-            mFilmstripButton.setOnClickListener(v -> {
-                mShowFilmstrip = !mShowFilmstrip;
-                updateControls();
-                if (mShowFilmstrip) mFilmstrip.scrollToPosition(mIndex);
-            });
-            topBar.addView(mFilmstripButton);
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(dp(10), 0, dp(10), 0);
+        mTitle = GalleryUi.text(this, "", 16f, Color.WHITE, true);
+        mSubtitle = GalleryUi.text(this, "", 13f, 0xCCFFFFFF, false);
+        for (TextView line : new TextView[] {mTitle, mSubtitle}) {
+            line.setGravity(Gravity.CENTER);
+            line.setSingleLine(true);
+            line.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+            line.setShadowLayer(dp(3), 0, 0, 0xB3000000);
+            words.addView(line, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
+        topBar.addView(words, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        mFavBtn = roundButton(R.drawable.ic_zo_favorite_border, R.string.zo_filter_fav,
+                v -> toggleFavorite());
+        topBar.addView(mFavBtn);
         root.addView(topBar, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP));
 
-        // Prev / Next Floating Arrows (when browsing multiple items)
-        if (mUris.size() > 1) {
-            TextView prev = buildTopPill("‹");
-            mPrevBtn = prev;
-            prev.setOnClickListener(v -> step(-1));
-            FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams(
-                    dp(38), dp(38), Gravity.START | Gravity.CENTER_VERTICAL);
-            pLp.setMarginStart(dp(10));
-            root.addView(prev, pLp);
-
-            TextView next = buildTopPill("›");
-            mNextBtn = next;
-            next.setOnClickListener(v -> step(1));
-            FrameLayout.LayoutParams nLp = new FrameLayout.LayoutParams(
-                    dp(38), dp(38), Gravity.END | Gravity.CENTER_VERTICAL);
-            nLp.setMarginEnd(dp(10));
-            root.addView(next, nLp);
-        }
-
-        // Bottom Floating Action Dock
         LinearLayout dock = new LinearLayout(this);
         mDock = dock;
-        dock.setOrientation(LinearLayout.HORIZONTAL);
         dock.setGravity(Gravity.CENTER_VERTICAL);
-        dock.setPadding(dp(8), dp(6), dp(8), dp(6));
-        ZeroOneGalleryStyleEngine.applyDarkOverlayPill(dock, 30f);
-
-        dock.addView(buildDockAction(getString(R.string.zo_action_share), v -> shareCurrent()),
-                dockItemLp());
-
-        mEditBtn = buildDockAction(getString(R.string.zo_action_edit), v -> editOrTrimCurrent());
-        dock.addView(mEditBtn, dockItemLp());
-
-        dock.addView(buildDockAction("EXIF", v -> toggleExifSheet()), dockItemLp());
-
-        if (!mFromVault) {
-            dock.addView(buildDockAction(getString(R.string.zo_action_vault),
-                    v -> moveToVault()), dockItemLp());
-            TextView trash = buildDockAction(getString(R.string.zo_action_trash),
-                    v -> trashCurrent());
-            trash.setTextColor(0xFFFF7A82);
-            dock.addView(trash, dockItemLp());
-        }
-
         FrameLayout.LayoutParams dockLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(58), Gravity.BOTTOM);
-        dockLp.setMargins(dp(14), 0, dp(14), dp(18));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(72), Gravity.BOTTOM);
+        dockLp.setMargins(dp(12), 0, dp(12), dp(16));
         root.addView(dock, dockLp);
         buildFilmstrip(root);
+        buildTimeRow(root);
 
-        // EXIF Metadata & Privacy Drawer
-        mExifSheet = new LinearLayout(this);
-        mExifSheet.setOrientation(LinearLayout.VERTICAL);
-        mExifSheet.setPadding(dp(18), dp(16), dp(18), dp(18));
-        mExifSheet.setVisibility(View.GONE);
-        ZeroOneGalleryStyleEngine.applyCardSurface(mExifSheet, 26f);
-
-        LinearLayout eTop = new LinearLayout(this);
-        eTop.setOrientation(LinearLayout.HORIZONTAL);
-        eTop.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout eCol = new LinearLayout(this);
-        eCol.setOrientation(LinearLayout.VERTICAL);
-        mExifTitle = new TextView(this);
-        mExifTitle.setTextSize(15f);
-        mExifTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        mExifTitle.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-        eCol.addView(mExifTitle);
-        mExifSub = new TextView(this);
-        mExifSub.setTextSize(12f);
-        mExifSub.setTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
-        eCol.addView(mExifSub);
-        eTop.addView(eCol, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView closeExif = new TextView(this);
-        closeExif.setText("✕");
-        closeExif.setPadding(dp(10), dp(6), dp(10), dp(6));
-        ZeroOneGalleryStyleEngine.applyPillSurface(closeExif, false);
-        closeExif.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-        closeExif.setOnClickListener(v -> mExifSheet.setVisibility(View.GONE));
-        eTop.addView(closeExif);
-        mExifSheet.addView(eTop);
-
-        mExifBody = new TextView(this);
-        mExifBody.setTextSize(12.5f);
-        mExifBody.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-        mExifBody.setPadding(0, dp(12), 0, dp(12));
-        mExifBody.setLineSpacing(dp(3), 1f);
-        mExifSheet.addView(mExifBody);
-
-        LinearLayout privRow = new LinearLayout(this);
-        privRow.setOrientation(LinearLayout.HORIZONTAL);
-        privRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView privLabel = new TextView(this);
-        privLabel.setText(R.string.zo_privacy_share_title);
-        privLabel.setTextSize(13f);
-        privLabel.setTypeface(null, android.graphics.Typeface.BOLD);
-        privLabel.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-        privRow.addView(privLabel, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Switch privSw = new Switch(this);
-        privSw.setChecked(ZeroOneGalleryPrefs.isPrivacyStripEnabled(this));
-        privSw.setOnCheckedChangeListener((b, c) ->
-                ZeroOneGalleryPrefs.setPrivacyStripEnabled(this, c));
-        privRow.addView(privSw);
-        mExifSheet.addView(privRow);
-
-        FrameLayout.LayoutParams exifLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM);
-        exifLp.setMargins(dp(12), 0, dp(12), dp(16));
-        root.addView(mExifSheet, exifLp);
-
+        // The photo keeps its place when the bars of the system come and go
+        getWindow().setDecorFitsSystemWindows(false);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            Insets bars = insets.getInsetsIgnoringVisibility(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            mTopBar.setPadding(dp(12) + bars.left, dp(8) + bars.top, dp(12) + bars.right, dp(8));
+            setBottom(mDock, 16, bars);
+            setBottom(mFilmstrip, 98, bars);
+            setBottom(mTimeRow, 96, bars);
+            return insets;
+        });
         setContentView(root);
+    }
+
+    private void setBottom(View view, int distance, Insets bars) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        params.bottomMargin = dp(distance) + bars.bottom;
+        view.setLayoutParams(params);
+    }
+
+    private boolean isVideo(int index) {
+        return mIsVideos != null && index >= 0 && index < mIsVideos.length && mIsVideos[index];
+    }
+
+    private void fillDock() {
+        mDock.removeAllViews();
+        boolean video = isVideo(mIndex);
+        action(R.drawable.ic_zo_share, R.string.zo_action_share, v -> shareCurrent());
+        action(video ? R.drawable.ic_zo_trim : R.drawable.ic_zo_tune,
+                video ? R.string.zo_action_trim : R.string.zo_action_edit,
+                v -> editOrTrimCurrent());
+        action(R.drawable.ic_zo_info, R.string.zo_action_details, v -> toggleDetails());
+        if (!mFromVault) {
+            action(R.drawable.ic_zo_delete, R.string.zo_action_trash, v -> trashCurrent());
+        }
+    }
+
+    private void action(int icon, int label, View.OnClickListener listener) {
+        mDock.addView(GalleryUi.tile(this, icon, getString(label), 0x9926272B, Color.WHITE,
+                listener), GalleryUi.share(this));
+    }
+
+    private ImageView roundButton(int icon, int description, View.OnClickListener listener) {
+        ImageView button = GalleryUi.iconButton(
+                this, icon, getString(description), 0x80000000, Color.WHITE);
+        button.setOnClickListener(listener);
+        return button;
+    }
+
+    private String nameOf(int index) {
+        return mNames != null && index < mNames.size() ? mNames.get(index) : "";
     }
 
     private void bindCurrent() {
@@ -393,50 +374,209 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
             finish();
             return;
         }
-        mExifSheet.setVisibility(View.GONE);
-
-        String name = (mNames != null && mIndex < mNames.size()) ? mNames.get(mIndex) : "Media";
-        boolean isVideo = mIsVideos != null && mIndex < mIsVideos.length && mIsVideos[mIndex];
-        boolean isFav = mIsFavs != null && mIndex < mIsFavs.length && mIsFavs[mIndex];
-        long size = mSizes != null && mIndex < mSizes.length ? mSizes[mIndex] : 0L;
-        mMetaPill.setText(name + " ⓘ");
-        mFavBtn.setTextColor(isFav ? 0xFFFF6B81 : Color.WHITE);
-        mFavBtn.setVisibility(mFromVault ? View.GONE : View.VISIBLE);
-        mEditBtn.setText(isVideo ? getString(R.string.zo_action_trim)
-                : getString(R.string.zo_action_edit));
-
-        mExifTitle.setText(name);
-        mExifSub.setText(size > 0 ? ZeroOneMediaStore.formatBytes(size) : "");
-        mExifBody.setText(R.string.zo_loading_exif);
+        if (mSheet != null) mSheet.close();
+        long date = mDates != null && mIndex < mDates.length ? mDates[mIndex] : 0L;
+        boolean fav = mIsFavs != null && mIndex < mIsFavs.length && mIsFavs[mIndex];
+        mTitle.setText(date > 0 ? DateUtils.formatDateTime(this, date,
+                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME
+                        | DateUtils.FORMAT_ABBREV_MONTH) : nameOf(mIndex));
+        mSubtitle.setText(date > 0 ? nameOf(mIndex) : "");
+        mSubtitle.setVisibility(date > 0 ? View.VISIBLE : View.GONE);
+        showFavorite(fav);
+        mFavBtn.setVisibility(mFromVault || mIsFavs == null ? View.INVISIBLE : View.VISIBLE);
+        fillDock();
         if (mExifTask != null) mExifTask.cancel(false);
         mExifTask = null;
         mPageBinding++;
     }
 
-    private void loadExif() {
-        Uri uri = Uri.parse(mUris.get(mIndex));
+    private void showFavorite(boolean fav) {
+        mFavBtn.setImageResource(
+                fav ? R.drawable.ic_zo_favorite : R.drawable.ic_zo_favorite_border);
+        mFavBtn.setSelected(fav);
+    }
+
+    // ---- Details ----------------------------------------------------------------------------
+
+    private void toggleDetails() {
+        if (mSheet != null) {
+            mSheet.close();
+            return;
+        }
+        mSheet = new ZeroOneSheet(this);
+        mSheet.addTitle(mTitle.getText());
         int width = mWidths != null && mIndex < mWidths.length ? mWidths[mIndex] : 0;
         int height = mHeights != null && mIndex < mHeights.length ? mHeights[mIndex] : 0;
+        long size = mSizes != null && mIndex < mSizes.length ? mSizes[mIndex] : 0L;
+        mPlaceRow = detail(R.drawable.ic_zo_place, getString(R.string.zo_loading_exif), " ");
+        ViewGroup placeWords = (ViewGroup) ((ViewGroup) mPlaceRow).getChildAt(1);
+        mPlace = (TextView) placeWords.getChildAt(0);
+        placeWords.getChildAt(1).setVisibility(View.GONE);
+        mCameraRow = detail(R.drawable.ic_zo_photo_camera, " ", " ");
+        mCameraRow.setVisibility(View.GONE);
+        ViewGroup camera = (ViewGroup) ((ViewGroup) mCameraRow).getChildAt(1);
+        mCamera = (TextView) camera.getChildAt(0);
+        String pixels = width > 0 && height > 0 ? width + " × " + height : "";
+        String bytes = size > 0 ? ZeroOneMediaStore.formatBytes(size) : "";
+        View sizeRow = detail(R.drawable.ic_zo_image, nameOf(mIndex),
+                pixels + (!pixels.isEmpty() && !bytes.isEmpty() ? " · " : "") + bytes);
+        ViewGroup sizeWords = (ViewGroup) ((ViewGroup) sizeRow).getChildAt(1);
+        mSizeText = sizeWords.getChildCount() > 1 ? (TextView) sizeWords.getChildAt(1) : null;
+        if (!mFromVault) {
+            View vault = GalleryUi.row(this, R.drawable.ic_zo_lock,
+                    getString(R.string.zo_move_to_vault), getString(R.string.zo_vault_text),
+                    GalleryUi.chevron(this), v -> {
+                        mSheet.close();
+                        moveToVault();
+                    });
+            mSheet.content().addView(vault);
+        }
+        mSheet.show(mRoot, () -> {
+            mSheet = null;
+            mCloseSheet.setEnabled(false);
+        });
+        mCloseSheet.setEnabled(true);
+        loadExif(width, height, bytes);
+    }
+
+    private View detail(int icon, CharSequence title, CharSequence text) {
+        View row = GalleryUi.row(this, icon, title, text, null, null);
+        row.setBackground(null);
+        row.setPadding(0, dp(6), 0, dp(6));
+        mSheet.content().addView(row);
+        return row;
+    }
+
+    private void loadExif(int width, int height, String bytes) {
+        Uri uri = Uri.parse(mUris.get(mIndex));
         int binding = mPageBinding;
+        ZeroOneSheet sheet = mSheet;
         mExifTask = mExec.submit(() -> {
             ZeroOnePrivacyShare.ExifSummary exif =
                     ZeroOnePrivacyShare.readExif(this, uri, width, height);
             mMain.post(() -> {
-                if (binding == mPageBinding) {
-                    mExifBody.setText("Camera: " + exif.camera
-                            + "\nOptics: " + exif.optics
-                            + "\nResolution: " + exif.resolution
-                            + "\nLocation: " + exif.location);
+                if (binding != mPageBinding || sheet != mSheet) return;
+                if (exif.hasGps) {
+                    // Not looked up by name: that would send the place to a server
+                    mPlace.setText(exif.location);
+                    TextView open = (TextView) ((ViewGroup) mPlace.getParent()).getChildAt(1);
+                    open.setText(R.string.zo_show_map);
+                    open.setVisibility(View.VISIBLE);
+                    mPlaceRow.setOnClickListener(v -> showOnMap(exif));
+                } else {
+                    mPlace.setText(R.string.zo_no_place);
+                }
+                if (!exif.camera.isEmpty() || !exif.optics.isEmpty()) {
+                    mCameraRow.setVisibility(View.VISIBLE);
+                    mCamera.setText(exif.camera.isEmpty() ? exif.optics : exif.camera);
+                    ViewGroup words = (ViewGroup) mCamera.getParent();
+                    TextView optics = (TextView) words.getChildAt(1);
+                    optics.setText(exif.camera.isEmpty() ? "" : exif.optics);
+                }
+                if (mSizeText != null && !exif.resolution.isEmpty()) {
+                    mSizeText.setText(exif.resolution + (bytes.isEmpty() ? "" : " · " + bytes));
                 }
             });
         });
     }
 
-    private void step(int delta) {
-        if (mUris.size() <= 1) return;
-        int position = mIndex + delta;
-        boolean adjacent = position >= 0 && position < mUris.size();
-        mPager.setCurrentItem((position + mUris.size()) % mUris.size(), adjacent);
+    private void showOnMap(ZeroOnePrivacyShare.ExifSummary exif) {
+        String at = String.format(Locale.US, "%f,%f", exif.latitude, exif.longitude);
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + at + "?q=" + at)));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // ---- Video ------------------------------------------------------------------------------
+
+    private void buildTimeRow(FrameLayout root) {
+        mTimeRow = new LinearLayout(this);
+        mTimeRow.setGravity(Gravity.CENTER_VERTICAL);
+        mPlayBtn = roundButton(R.drawable.ic_zo_pause, R.string.zo_play_pause, v -> playPause());
+        mTimeRow.addView(mPlayBtn);
+        mTimeNow = GalleryUi.text(this, "0:00", 14f, Color.WHITE, true);
+        mTimeNow.setPadding(dp(10), 0, 0, 0);
+        mTimeRow.addView(mTimeNow);
+        mSeek = new SeekBar(this);
+        mSeek.setMinimumHeight(dp(48));
+        mSeek.setContentDescription(getString(R.string.zo_video_position));
+        mSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (fromUser) mTimeNow.setText(ZeroOneMediaStore.formatDuration(progress));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+                mSeeking = true;
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+                mSeeking = false;
+                if (mVideoView != null) mVideoView.seekTo(bar.getProgress());
+            }
+        });
+        mTimeRow.addView(mSeek, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        mTimeAll = GalleryUi.text(this, "0:00", 14f, Color.WHITE, true);
+        mTimeRow.addView(mTimeAll);
+        ImageView sound = roundButton(R.drawable.ic_zo_volume_up, R.string.zo_sound, v -> {
+            mMuted = !mMuted;
+            ((ImageView) v).setImageResource(
+                    mMuted ? R.drawable.ic_zo_volume_off : R.drawable.ic_zo_volume_up);
+            applySound();
+        });
+        ((LinearLayout.LayoutParams) sound.getLayoutParams()).setMarginStart(dp(10));
+        mTimeRow.addView(sound);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52), Gravity.BOTTOM);
+        params.setMargins(dp(14), 0, dp(14), dp(96));
+        root.addView(mTimeRow, params);
+        mTimeRow.setVisibility(View.GONE);
+    }
+
+    private void playPause() {
+        if (mVideoView == null) return;
+        if (mVideoView.isPlaying()) mVideoView.pause(); else mVideoView.start();
+        updateTime();
+    }
+
+    private void applySound() {
+        if (mPlayer == null) return;
+        try {
+            float volume = mMuted ? 0f : 1f;
+            mPlayer.setVolume(volume, volume);
+        } catch (IllegalStateException ignored) {
+            // Already released with its page
+        }
+    }
+
+    /** Plays at double speed while the picture is held. */
+    private void setFast(boolean fast) {
+        if (mPlayer == null || mVideoView == null || !mVideoView.isPlaying()) return;
+        try {
+            mPlayer.setPlaybackParams(mPlayer.getPlaybackParams().setSpeed(fast ? 2f : 1f));
+        } catch (IllegalStateException | IllegalArgumentException ignored) {
+            // Not every video can be played faster
+        }
+    }
+
+    private void updateTime() {
+        mMain.removeCallbacks(mTick);
+        if (mVideoView == null) return;
+        int duration = Math.max(0, mVideoView.getDuration());
+        mSeek.setMax(Math.max(1, duration));
+        mTimeAll.setText(ZeroOneMediaStore.formatDuration(duration));
+        if (!mSeeking) {
+            int now = Math.max(0, mVideoView.getCurrentPosition());
+            mSeek.setProgress(now);
+            mTimeNow.setText(ZeroOneMediaStore.formatDuration(now));
+        }
+        boolean playing = mVideoView.isPlaying();
+        mPlayBtn.setImageResource(playing ? R.drawable.ic_zo_pause : R.drawable.ic_zo_play);
+        if (playing) mMain.postDelayed(mTick, 200);
     }
 
     private void resetPager() {
@@ -449,7 +589,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         mResettingPager = false;
         mFilmstripAdapter.notifyDataSetChanged();
         updateControls();
-        if (mShowFilmstrip && mUris.size() > 1) mFilmstrip.scrollToPosition(mIndex);
+        if (mUris.size() > 1) mFilmstrip.scrollToPosition(mIndex);
         bindCurrent();
         finishPageChange();
     }
@@ -463,14 +603,29 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         if (current != null && current.video != null && mVideoView != current.video) {
             mVideoView = current.video;
             mVideoView.setVisibility(View.VISIBLE);
-            mVideoView.setVideoURI(Uri.parse(mUris.get(mIndex)));
-            mVideoView.start();
+            VideoView view = mVideoView;
+            view.setOnPreparedListener(player -> {
+                if (view != mVideoView) return;
+                mPlayer = player;
+                applySound();
+                updateTime();
+            });
+            view.setOnCompletionListener(player -> updateTime());
+            view.setOnErrorListener((player, what, extra) -> {
+                if (view == mVideoView) showBroken(current);
+                return true;
+            });
+            view.setVideoURI(Uri.parse(mUris.get(mIndex)));
+            view.start();
         }
+        updateControls();
         if (current != null && current.photoLoaded) scheduleVisibleDetail(current);
     }
 
     private void stopVideo() {
         if (mVideoView != null) {
+            mMain.removeCallbacks(mTick);
+            mPlayer = null;
             mVideoView.stopPlayback();
             mVideoView.setVisibility(View.INVISIBLE);
             MediaPage page = mPages.get(mIndex);
@@ -488,8 +643,9 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         mFilmstripAdapter = new FilmstripAdapter();
         mFilmstrip.setAdapter(mFilmstripAdapter);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(64), Gravity.BOTTOM);
-        params.bottomMargin = dp(82);
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(54),
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        params.bottomMargin = dp(98);
         root.addView(mFilmstrip, params);
         mFilmstrip.setVisibility(View.GONE);
     }
@@ -498,15 +654,20 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         int visibility = mShowControls ? View.VISIBLE : View.INVISIBLE;
         mTopBar.setVisibility(visibility);
         mDock.setVisibility(visibility);
-        int arrows = mUris.size() > 1 ? visibility : View.GONE;
-        if (mPrevBtn != null) mPrevBtn.setVisibility(arrows);
-        if (mNextBtn != null) mNextBtn.setVisibility(arrows);
-        if (mFilmstripButton != null) {
-            mFilmstripButton.setVisibility(mUris.size() > 1 ? View.VISIBLE : View.GONE);
-            mFilmstripButton.setSelected(mShowFilmstrip);
-        }
-        mFilmstrip.setVisibility(mShowControls && mShowFilmstrip && mUris.size() > 1
+        boolean video = mVideoView != null;
+        mTimeRow.setVisibility(video && mShowControls ? View.VISIBLE : View.GONE);
+        mFilmstrip.setVisibility(!video && mShowControls && mUris.size() > 1
                 ? View.VISIBLE : View.GONE);
+        WindowInsetsController bars = getWindow().getInsetsController();
+        if (bars != null) {
+            bars.setSystemBarsBehavior(
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (mShowControls) {
+                bars.show(WindowInsets.Type.systemBars());
+            } else {
+                bars.hide(WindowInsets.Type.systemBars());
+            }
+        }
     }
 
     private void updateFilmstripSelection(int previous) {
@@ -536,10 +697,10 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         @Override
         public FilmstripItem onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             FrameLayout tile = new FrameLayout(ZeroOneViewerActivity.this);
-            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(dp(62), dp(62));
+            RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(dp(42), dp(54));
             params.setMarginEnd(dp(4));
             tile.setLayoutParams(params);
-            tile.setPadding(dp(2), dp(2), dp(2), dp(2));
+            GalleryUi.round(tile, 11f);
             ImageView thumbnail = new ImageView(ZeroOneViewerActivity.this);
             thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
             tile.addView(thumbnail, new FrameLayout.LayoutParams(
@@ -561,7 +722,9 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
             holder.uri = uri;
             boolean selected = position == mIndex;
             holder.itemView.setSelected(selected);
-            holder.itemView.setBackgroundColor(selected ? Color.WHITE : 0xFF26272B);
+            holder.itemView.setBackgroundColor(0xFF26272B);
+            holder.itemView.setAlpha(selected ? 1f : 0.55f);
+            holder.itemView.setScaleY(selected ? 1f : 0.82f);
             holder.itemView.setContentDescription(mNames != null && position < mNames.size()
                     ? mNames.get(position) : uri.getLastPathSegment());
             int size = mGridThumbSize > 0 ? mGridThumbSize : dp(64);
@@ -621,9 +784,32 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
                 VideoView video = new VideoView(ZeroOneViewerActivity.this);
                 page.video = video;
                 video.setVisibility(View.INVISIBLE);
-                video.setOnClickListener(v -> {
-                    if (video.isPlaying()) video.pause();
-                    else video.start();
+                page.container.setContentDescription(getString(R.string.zo_viewer_toggle_controls));
+                page.container.setOnClickListener(v -> toggleControls());
+                page.container.setOnLongClickListener(v -> {
+                    setFast(true);
+                    return true;
+                });
+                float[] down = new float[2];
+                page.container.setOnTouchListener((v, event) -> {
+                    int action = event.getActionMasked();
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        down[0] = event.getX();
+                        down[1] = event.getY();
+                    } else if (action == MotionEvent.ACTION_UP) {
+                        float dy = event.getY() - down[1];
+                        if (Math.abs(dy) > dp(72)
+                                && Math.abs(dy) > Math.abs(event.getX() - down[0]) * 1.5f) {
+                            // Not a tap: without this the controls would change too
+                            v.setPressed(false);
+                            event.setAction(MotionEvent.ACTION_CANCEL);
+                            if (dy > 0) finish(); else toggleDetails();
+                        }
+                    }
+                    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        setFast(false);
+                    }
+                    return false;
                 });
                 page.container.addView(video, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -650,11 +836,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
                 page.image.setGestureActions(mGestureActions);
                 page.image.setViewportChangedListener(() -> scheduleVisibleDetail(page));
                 page.image.setContentDescription(getString(R.string.zo_viewer_toggle_controls));
-                page.image.setOnClickListener(v -> {
-                    mShowControls = !mShowControls;
-                    if (!mShowControls) mExifSheet.setVisibility(View.GONE);
-                    updateControls();
-                });
+                page.image.setOnClickListener(v -> toggleControls());
                 page.container.addView(page.image, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 if (mGridThumbSize > 0) {
@@ -688,7 +870,12 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
     private void loadPhoto(MediaPage page, int position, Uri uri) {
         int rotation = ZeroOnePrivacyShare.readOrientationDegrees(this, uri);
         Bitmap bitmap = ZeroOneMediaStore.decodeSampledBitmap(this, uri, 1600);
-        if (bitmap == null) return;
+        if (bitmap == null) {
+            mMain.post(() -> {
+                if (mPages.get(position) == page) showBroken(page);
+            });
+            return;
+        }
         Bitmap photo = bitmap;
         if (rotation != 0) {
             Matrix matrix = new Matrix();
@@ -707,6 +894,43 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
                 result.recycle();
             }
         });
+    }
+
+    private void toggleControls() {
+        mShowControls = !mShowControls;
+        updateControls();
+    }
+
+    /** Says that a file can't be shown, in place of a black page. */
+    private void showBroken(MediaPage page) {
+        if (page.container.getTag() != null) return;
+        page.container.setTag(Boolean.TRUE);
+        page.container.removeAllViews();
+        LinearLayout message = new LinearLayout(this);
+        message.setOrientation(LinearLayout.VERTICAL);
+        message.setGravity(Gravity.CENTER);
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_zo_broken);
+        icon.setImageTintList(ColorStateList.valueOf(0x99FFFFFF));
+        message.addView(icon, new LinearLayout.LayoutParams(dp(76), dp(76)));
+        TextView title = GalleryUi.text(
+                this, getString(R.string.zo_broken_title), 19f, Color.WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(dp(32), dp(12), dp(32), dp(4));
+        message.addView(title);
+        TextView text = GalleryUi.text(
+                this, getString(R.string.zo_broken_text), 15f, 0xB3FFFFFF, false);
+        text.setGravity(Gravity.CENTER);
+        message.addView(text);
+        page.container.addView(message, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        page.container.setOnClickListener(v -> toggleControls());
+        if (page.video != null && page.video == mVideoView) {
+            mMain.removeCallbacks(mTick);
+            mPlayer = null;
+            mVideoView = null;
+            updateControls();
+        }
     }
 
     private void scheduleVisibleDetail(MediaPage page) {
@@ -744,26 +968,16 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         });
     }
 
-    private void toggleExifSheet() {
-        boolean show = mExifSheet.getVisibility() != View.VISIBLE;
-        mExifSheet.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (show && mExifTask == null) loadExif();
-    }
-
     private void shareCurrent() {
-        Uri uri = Uri.parse(mUris.get(mIndex));
+        if (mSheet != null) return;
         String mime = mMimes != null && mIndex < mMimes.size() ? mMimes.get(mIndex) : "";
-        boolean isVid = mIsVideos != null && mIndex < mIsVideos.length && mIsVideos[mIndex];
-        mExec.execute(() -> {
-            Intent send = ZeroOnePrivacyShare.buildShareIntent(this, uri, mime, isVid);
-            mMain.post(() -> {
-                if (!isVid && ZeroOneGalleryPrefs.isPrivacyStripEnabled(this)) {
-                    Toast.makeText(this, R.string.zo_privacy_share_toast,
-                            Toast.LENGTH_SHORT).show();
-                }
-                startActivity(Intent.createChooser(send, getString(R.string.zo_action_share)));
-            });
-        });
+        mSheet = GalleryShareSheet.show(this, mRoot, mExec, Collections.singletonList(
+                new GalleryShareSheet.Item(
+                        Uri.parse(mUris.get(mIndex)), mime, isVideo(mIndex))), () -> {
+                            mSheet = null;
+                            mCloseSheet.setEnabled(false);
+                        });
+        mCloseSheet.setEnabled(true);
     }
 
     private void editOrTrimCurrent() {
@@ -851,7 +1065,7 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         if (resultCode != Activity.RESULT_OK) return;
         if (requestCode == REQ_FAV && mIsFavs != null && mIndex < mIsFavs.length) {
             mIsFavs[mIndex] = !mIsFavs[mIndex];
-            mFavBtn.setTextColor(mIsFavs[mIndex] ? 0xFFFF6B81 : Color.WHITE);
+            showFavorite(mIsFavs[mIndex]);
         } else if (requestCode == REQ_TRASH) {
             removeItem(mIndex);
         }
@@ -875,13 +1089,10 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         mSizes = removeAt(mSizes, removed);
         mWidths = removeAt(mWidths, removed);
         mHeights = removeAt(mHeights, removed);
+        mDates = removeAt(mDates, removed);
 
         if (removed < mIndex) mIndex--;
         mIndex = Math.min(mIndex, mUris.size() - 1);
-        if (mUris.size() <= 1) {
-            if (mPrevBtn != null) mPrevBtn.setVisibility(View.GONE);
-            if (mNextBtn != null) mNextBtn.setVisibility(View.GONE);
-        }
         resetPager();
     }
 
@@ -907,33 +1118,6 @@ public class ZeroOneViewerActivity extends AppCompatActivity {
         System.arraycopy(src, 0, out, 0, index);
         System.arraycopy(src, index + 1, out, index, src.length - index - 1);
         return out;
-    }
-
-    private TextView buildTopPill(String text) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(13f);
-        tv.setTypeface(null, android.graphics.Typeface.BOLD);
-        tv.setTextColor(Color.WHITE);
-        tv.setGravity(Gravity.CENTER);
-        tv.setPadding(dp(14), dp(8), dp(14), dp(8));
-        ZeroOneGalleryStyleEngine.applyDarkOverlayPill(tv, 999f);
-        return tv;
-    }
-
-    private TextView buildDockAction(String text, View.OnClickListener listener) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(11.5f);
-        tv.setTypeface(null, android.graphics.Typeface.BOLD);
-        tv.setTextColor(0xFFF2F3F8);
-        tv.setGravity(Gravity.CENTER);
-        tv.setOnClickListener(listener);
-        return tv;
-    }
-
-    private LinearLayout.LayoutParams dockItemLp() {
-        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
     }
 
     private int dp(float v) {

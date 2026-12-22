@@ -38,6 +38,7 @@ import java.util.Set;
 public final class ZeroOneMediaStore {
 
     private static final String TAG = "ZeroOneMediaStore";
+    private static final long LONG_VIDEO_MS = 60_000L;
 
     private static final LruCache<String, Bitmap> sThumbCache = new LruCache<String, Bitmap>(
             (int) Math.min(32 * 1024, Runtime.getRuntime().maxMemory() / 1024 / 6)) {
@@ -82,6 +83,11 @@ public final class ZeroOneMediaStore {
         public final List<Uri> oldScreenshotUris = new ArrayList<>();
         public long oldScreenshotBytes;
         public final List<Uri> trashedUris = new ArrayList<>();
+        /** When each of trashedUris is deleted for good, in milliseconds. */
+        public final List<Long> trashedExpires = new ArrayList<>();
+        public final List<Uri> longVideoUris = new ArrayList<>();
+        public long longVideoBytes;
+        public long totalBytes;
     }
 
     public static List<MediaItem> queryAllMedia(Context context) {
@@ -244,6 +250,11 @@ public final class ZeroOneMediaStore {
         // Exact size + dimension duplicate heuristic (keeps newest, flags older copies)
         Map<String, MediaItem> seen = new HashMap<>();
         for (MediaItem m : all) {
+            r.totalBytes += m.sizeBytes;
+            if (m.isVideo && m.durationMs >= LONG_VIDEO_MS) {
+                r.longVideoUris.add(m.uri);
+                r.longVideoBytes += m.sizeBytes;
+            }
             if (m.isScreenshot && m.dateTakenMs > 0 && m.dateTakenMs < thirtyDaysAgo) {
                 r.oldScreenshotUris.add(m.uri);
                 r.oldScreenshotBytes += m.sizeBytes;
@@ -270,7 +281,8 @@ public final class ZeroOneMediaStore {
             try (Cursor c = context.getContentResolver().query(
                     MediaStore.Files.getContentUri("external"),
                     new String[]{MediaStore.Files.FileColumns._ID,
-                            MediaStore.Files.FileColumns.MEDIA_TYPE},
+                            MediaStore.Files.FileColumns.MEDIA_TYPE,
+                            MediaStore.MediaColumns.DATE_EXPIRES},
                     queryArgs, null)) {
                 if (c != null) {
                     while (c.moveToNext()) {
@@ -280,6 +292,7 @@ public final class ZeroOneMediaStore {
                         r.trashedUris.add(ContentUris.withAppendedId(
                                 isVid ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
                                         : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id));
+                        r.trashedExpires.add(c.getLong(2) * 1000L);
                     }
                 }
             } catch (Exception e) {

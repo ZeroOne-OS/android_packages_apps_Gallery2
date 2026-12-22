@@ -55,11 +55,11 @@ public final class ZeroOneGalleryPrefs {
         return cols;
     }
 
-    public static int cycleGridColumns(Context context) {
-        int cur = getGridColumns(context);
-        int next = cur == 3 ? 4 : (cur == 4 ? 2 : 3);
-        prefs(context).edit().putInt(KEY_GRID_COLS, next).apply();
-        return next;
+    /** @return whether that many columns are possible */
+    public static boolean setGridColumns(Context context, int columns) {
+        if (columns < 2 || columns > 4) return false;
+        prefs(context).edit().putInt(KEY_GRID_COLS, columns).apply();
+        return true;
     }
 
     public static boolean isPrivacyStripEnabled(Context context) {

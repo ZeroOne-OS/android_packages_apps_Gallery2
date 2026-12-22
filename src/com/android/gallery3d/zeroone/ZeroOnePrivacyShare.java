@@ -36,11 +36,13 @@ public final class ZeroOnePrivacyShare {
     private ZeroOnePrivacyShare() {}
 
     public static final class ExifSummary {
-        public String camera = "Unknown";
-        public String optics = "—";
-        public String resolution = "—";
-        public String location = "No GPS tag";
+        public String camera = "";
+        public String optics = "";
+        public String resolution = "";
+        public String location = "";
         public boolean hasGps;
+        public float latitude;
+        public float longitude;
     }
 
     public static ExifSummary readExif(Context context, Uri uri, int fallbackW, int fallbackH) {
@@ -90,6 +92,8 @@ public final class ZeroOnePrivacyShare {
             float[] latLon = new float[2];
             if (exif.getLatLong(latLon)) {
                 s.hasGps = true;
+                s.latitude = latLon[0];
+                s.longitude = latLon[1];
                 s.location = String.format(Locale.US, "%.4f, %.4f", latLon[0], latLon[1]);
             }
         } catch (Exception e) {
@@ -99,31 +103,11 @@ public final class ZeroOnePrivacyShare {
     }
 
     /**
-     * Prepares a share URI: if Privacy Share is enabled and item is an image, re-encodes
-     * an orientation-corrected clean JPEG without any EXIF or GPS tags.
+     * Makes a copy of a picture that says nothing about where, when and with what it was taken.
+     *
+     * @return the copy, or null if it couldn't be made
      */
-    public static Intent buildShareIntent(
-            Context context, Uri originalUri, String mimeType, boolean isVideo) {
-        Uri shareUri = originalUri;
-        String effectiveMime = TextUtils.isEmpty(mimeType)
-                ? (isVideo ? "video/*" : "image/*") : mimeType;
-
-        if (!isVideo && ZeroOneGalleryPrefs.isPrivacyStripEnabled(context)) {
-            Uri stripped = createStrippedJpegUri(context, originalUri);
-            if (stripped != null) {
-                shareUri = stripped;
-                effectiveMime = "image/jpeg";
-            }
-        }
-
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType(effectiveMime);
-        send.putExtra(Intent.EXTRA_STREAM, shareUri);
-        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        return send;
-    }
-
-    private static Uri createStrippedJpegUri(Context context, Uri srcUri) {
+    static Uri createStrippedJpegUri(Context context, Uri srcUri) {
         try {
             int rotDeg = readOrientationDegrees(context, srcUri);
             Bitmap bmp = ZeroOneMediaStore.decodeSampledBitmap(context, srcUri, 2048);
@@ -146,9 +130,9 @@ public final class ZeroOnePrivacyShare {
                     if (f.lastModified() < cutoff) f.delete();
                 }
             }
-            File out = new File(dir, "share_" + System.currentTimeMillis() + ".jpg");
+            File out = File.createTempFile("share_", ".jpg", dir);
             try (FileOutputStream fos = new FileOutputStream(out)) {
-                bmp.compress(Bitmap.CompressFormat.JPEG, 94, fos);
+                if (!bmp.compress(Bitmap.CompressFormat.JPEG, 94, fos)) return null;
             } finally {
                 bmp.recycle();
             }

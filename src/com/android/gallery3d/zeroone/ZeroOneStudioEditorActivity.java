@@ -23,6 +23,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
@@ -108,13 +109,14 @@ public class ZeroOneStudioEditorActivity extends AppCompatActivity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(14), dp(12), dp(14), dp(8));
 
-        TextView cancel = buildTopChip(getString(android.R.string.cancel), false);
+        ImageView cancel = GalleryUi.iconButton(this, R.drawable.ic_zo_close,
+                getString(android.R.string.cancel), 0x33FFFFFF, Color.WHITE);
         cancel.setOnClickListener(v -> finish());
         top.addView(cancel);
 
         TextView title = new TextView(this);
-        title.setText(R.string.zo_studio_title);
-        title.setTextSize(15f);
+        title.setText(R.string.zo_compare);
+        title.setTextSize(13f);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setTextColor(Color.WHITE);
         title.setGravity(Gravity.CENTER);
@@ -130,6 +132,15 @@ public class ZeroOneStudioEditorActivity extends AppCompatActivity {
         mPreviewView = new ImageView(this);
         mPreviewView.setScaleType(ImageView.ScaleType.FIT_CENTER);
         mPreviewView.setPadding(dp(16), dp(8), dp(16), dp(12));
+        mPreviewView.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                mPreviewView.clearColorFilter();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                applyPreviewFilter();
+            }
+            return true;
+        });
         root.addView(mPreviewView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -138,20 +149,6 @@ public class ZeroOneStudioEditorActivity extends AppCompatActivity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(14), dp(16), dp(22));
         ZeroOneGalleryStyleEngine.applyCardSurface(panel, 28f);
-
-        // Tools row: Rotate, Auto, Reset, Pro FilterShow
-        LinearLayout toolsRow = new LinearLayout(this);
-        toolsRow.setOrientation(LinearLayout.HORIZONTAL);
-        toolsRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        toolsRow.addView(buildToolChip("↻ 90°", v -> {
-            mRotationDeg = (mRotationDeg + 90) % 360;
-            mPreviewView.animate().rotation(mRotationDeg).setDuration(180).start();
-        }));
-        toolsRow.addView(buildToolChip(getString(R.string.zo_studio_auto), v -> applyAuto()));
-        toolsRow.addView(buildToolChip(getString(R.string.zo_studio_reset), v -> resetAll()));
-        toolsRow.addView(buildToolChip("FilterShow Pro", v -> openFilterShowPro()));
-        panel.addView(toolsRow);
 
         // Presets Strip
         HorizontalScrollView pScroll = new HorizontalScrollView(this);
@@ -172,9 +169,9 @@ public class ZeroOneStudioEditorActivity extends AppCompatActivity {
             TextView tv = new TextView(this);
             tv.setTag(p[0]);
             tv.setText(p[1]);
-            tv.setTextSize(12f);
+            tv.setTextSize(14f);
             tv.setTypeface(null, android.graphics.Typeface.BOLD);
-            tv.setPadding(dp(13), dp(7), dp(13), dp(7));
+            tv.setPadding(dp(16), dp(9), dp(16), dp(9));
             tv.setOnClickListener(v -> {
                 mPreset = p[0];
                 updatePresetStyles();
@@ -190,22 +187,71 @@ public class ZeroOneStudioEditorActivity extends AppCompatActivity {
         panel.addView(pScroll);
         updatePresetStyles();
 
-        // Sliders
-        mExpBar = addSlider(panel, getString(R.string.zo_studio_exposure), 70, 30, progress -> {
+        // One slider at a time, right above the thumb
+        LinearLayout sliders = new LinearLayout(this);
+        sliders.setOrientation(LinearLayout.VERTICAL);
+        mExpBar = addSlider(sliders, getString(R.string.zo_studio_exposure), 70, 30, progress -> {
             mExposure = 0.70f + (progress / 100f);
             applyPreviewFilter();
         });
-        mConBar = addSlider(panel, getString(R.string.zo_studio_contrast), 80, 30, progress -> {
+        mConBar = addSlider(sliders, getString(R.string.zo_studio_contrast), 80, 30, progress -> {
             mContrast = 0.70f + (progress / 100f);
             applyPreviewFilter();
         });
-        mSatBar = addSlider(panel, getString(R.string.zo_studio_saturation), 180, 100, progress -> {
+        mSatBar = addSlider(sliders, getString(R.string.zo_studio_saturation), 180, 100, progress -> {
             mSaturation = progress / 100f;
             applyPreviewFilter();
         });
 
+        panel.addView(sliders);
+        LinearLayout names = new LinearLayout(this);
+        int[] labels = {R.string.zo_studio_exposure, R.string.zo_studio_contrast,
+                R.string.zo_studio_saturation};
+        for (int k = 0; k < labels.length; k++) {
+            int index = k;
+            TextView name = GalleryUi.text(this, getString(labels[k]), 14f,
+                    ZeroOneGalleryStyleEngine.textPrimary(this), true);
+            name.setGravity(Gravity.CENTER);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            name.setPadding(dp(6), 0, dp(6), 0);
+            name.setOnClickListener(v -> showSlider(sliders, names, index));
+            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(0, dp(42), 1f);
+            at.setMargins(dp(3), dp(6), dp(3), dp(12));
+            names.addView(name, at);
+        }
+        panel.addView(names);
+        showSlider(sliders, names, 0);
+
+        LinearLayout tools = new LinearLayout(this);
+        tool(tools, R.drawable.ic_zo_auto, R.string.zo_studio_auto, v -> applyAuto());
+        tool(tools, R.drawable.ic_zo_rotate, R.string.zo_rotate, v -> {
+            mRotationDeg = (mRotationDeg + 90) % 360;
+            mPreviewView.animate().rotation(mRotationDeg).setDuration(180).start();
+        });
+        tool(tools, R.drawable.ic_zo_reset, R.string.zo_studio_reset, v -> resetAll());
+        tool(tools, R.drawable.ic_zo_more, R.string.zo_more, v -> openFilterShowPro());
+        panel.addView(tools);
+
         root.addView(panel);
         setContentView(root);
+    }
+
+    private void tool(LinearLayout row, int icon, int label, View.OnClickListener listener) {
+        row.addView(GalleryUi.tile(this, icon, getString(label),
+                ZeroOneGalleryStyleEngine.surfaceMid(this),
+                ZeroOneGalleryStyleEngine.textPrimary(this), listener), GalleryUi.share(this));
+    }
+
+    private void showSlider(LinearLayout sliders, LinearLayout names, int index) {
+        for (int i = 0; i < sliders.getChildCount(); i++) {
+            sliders.getChildAt(i).setVisibility(i == index ? View.VISIBLE : View.GONE);
+            TextView name = (TextView) names.getChildAt(i);
+            ZeroOneGalleryStyleEngine.applyPillSurface(name, i == index);
+            name.setTextColor(i == index
+                    ? ZeroOneGalleryStyleEngine.onPrimaryContainer(this)
+                    : ZeroOneGalleryStyleEngine.textSecondary(this));
+        }
     }
 
     private SeekBar addSlider(
@@ -216,22 +262,29 @@ public class ZeroOneStudioEditorActivity extends AppCompatActivity {
         row.setPadding(0, dp(4), 0, dp(4));
 
         TextView tv = new TextView(this);
-        tv.setText(label);
-        tv.setTextSize(12f);
+        tv.setTextSize(15f);
         tv.setTypeface(null, android.graphics.Typeface.BOLD);
-        tv.setTextColor(ZeroOneGalleryStyleEngine.textSecondary(this));
-        row.addView(tv, new LinearLayout.LayoutParams(dp(82), ViewGroup.LayoutParams.WRAP_CONTENT));
-
+        tv.setGravity(Gravity.END);
+        tv.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
         SeekBar sb = new SeekBar(this);
+        sb.setMinimumHeight(dp(48));
+        sb.setContentDescription(label);
         sb.setMax(max);
         sb.setProgress(initial);
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean u) { cb.onVal(p); }
+            @Override
+            public void onProgressChanged(SeekBar s, int p, boolean u) {
+                cb.onVal(p);
+                tv.setText(String.valueOf(p - initial));
+            }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
         });
         row.addView(sb, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                0, dp(48), 1f));
+        tv.setText("0");
+        row.addView(tv, new LinearLayout.LayoutParams(
+                dp(44), ViewGroup.LayoutParams.WRAP_CONTENT));
         parent.addView(row);
         return sb;
     }
@@ -413,9 +466,9 @@ public class ZeroOneStudioEditorActivity extends AppCompatActivity {
     private TextView buildTopChip(String text, boolean primary) {
         TextView tv = new TextView(this);
         tv.setText(text);
-        tv.setTextSize(12.5f);
+        tv.setTextSize(15f);
         tv.setTypeface(null, android.graphics.Typeface.BOLD);
-        tv.setPadding(dp(14), dp(8), dp(14), dp(8));
+        tv.setPadding(dp(20), dp(12), dp(20), dp(12));
         if (primary) {
             ZeroOneGalleryStyleEngine.applyAccentTile(
                     tv, ZeroOneGalleryStyleEngine.primary(this), 999f);
@@ -424,22 +477,6 @@ public class ZeroOneStudioEditorActivity extends AppCompatActivity {
             ZeroOneGalleryStyleEngine.applyDarkOverlayPill(tv, 999f);
             tv.setTextColor(Color.WHITE);
         }
-        return tv;
-    }
-
-    private View buildToolChip(String text, View.OnClickListener l) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(11.5f);
-        tv.setTypeface(null, android.graphics.Typeface.BOLD);
-        tv.setPadding(dp(11), dp(7), dp(11), dp(7));
-        ZeroOneGalleryStyleEngine.applyPillSurface(tv, false);
-        tv.setTextColor(ZeroOneGalleryStyleEngine.textPrimary(this));
-        tv.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMarginEnd(dp(7));
-        tv.setLayoutParams(lp);
         return tv;
     }
 

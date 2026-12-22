@@ -6,28 +6,22 @@
 <resources>
     <string name="zo_gallery_title">Gallery</string>
     <string name="zo_pick_media">Select Media</string>
-    <string name="zo_style_expressive">Material 3 Expressive</string>
-    <string name="zo_style_soft_depth">Soft Depth UI</string>
-    <string name="zo_grid_cols_toast">Grid layout: %1$d columns</string>
 
     <string name="zo_tab_photos">Photos</string>
     <string name="zo_tab_albums">Albums</string>
-    <string name="zo_tab_utilities">Utilities</string>
 
     <string name="zo_filter_all">All</string>
-    <string name="zo_filter_fav">♥ Favorites</string>
-    <string name="zo_filter_videos">🎬 Videos</string>
-    <string name="zo_filter_hdr">✨ HDR / RAW</string>
-    <string name="zo_filter_screenshots">📱 Screenshots</string>
+    <string name="zo_filter_fav">Favorites</string>
+    <string name="zo_filter_videos">Videos</string>
+    <string name="zo_filter_hdr">HDR / RAW</string>
+    <string name="zo_filter_screenshots">Screenshots</string>
     <string name="zo_filter_camera">Camera</string>
     <string name="zo_filter_downloads">Downloads</string>
     <string name="zo_search_media">Search photos, albums, or dates</string>
     <string name="zo_search_no_results">No matching photos or videos</string>
     <string name="zo_unknown_date">Unknown date</string>
     <string name="zo_jump_to_date">Jump to a month</string>
-    <string name="zo_viewer_filmstrip">Browse nearby photos and videos</string>
     <string name="zo_viewer_toggle_controls">Show or hide photo controls</string>
-    <string name="zo_empty_media">No photos or videos found.</string>
 
     <string name="zo_album_pinned">Album pinned to top</string>
     <string name="zo_album_unpinned">Album unpinned</string>
@@ -40,11 +34,7 @@
     <string name="zo_action_failed">Action could not be completed</string>
     <string name="zo_loading_exif">Reading EXIF metadata…</string>
 
-    <string name="zo_vault_title_count">🔒 Private Vault (%1$d)</string>
-    <string name="zo_vault_locked_sub">Hidden from timeline &amp; other apps. Protected by biometrics.</string>
-    <string name="zo_vault_unlocked_sub">Unlocked — auto-locks when leaving Gallery.</string>
     <string name="zo_vault_unlock">Unlock</string>
-    <string name="zo_vault_lock">Lock</string>
     <string name="zo_vault_empty">No items in Private Vault yet.</string>
     <string name="zo_vault_auth_title">Unlock Private Vault</string>
     <string name="zo_vault_auth_sub">Verify identity to access locked media</string>
@@ -53,23 +43,9 @@
     <string name="zo_restore">Restore</string>
     <string name="zo_restored_toast">Restored to Pictures/ZeroOne Restored</string>
 
-    <string name="zo_privacy_share_title">Privacy Share (Strip GPS &amp; EXIF)</string>
-    <string name="zo_privacy_share_desc">Remove location coordinates &amp; camera metadata automatically when sharing.</string>
-    <string name="zo_privacy_share_toast">Sharing clean copy (GPS &amp; EXIF stripped)</string>
 
-    <string name="zo_dup_media_title">Duplicate &amp; Burst Cleaner</string>
-    <string name="zo_dup_media_clean">Storage looks clean — 0 exact duplicates found.</string>
-    <string name="zo_dup_media_found">Found %1$d duplicate item(s) (%2$s).</string>
-    <string name="zo_ss_sweeper_title">Old Screenshot Sweeper</string>
-    <string name="zo_ss_sweeper_clean">No screenshots older than 30 days.</string>
-    <string name="zo_ss_sweeper_found">%1$d screenshot(s) older than 30 days (%2$s).</string>
-    <string name="zo_clean_label">Clean</string>
-    <string name="zo_trash_btn">Trash (%1$d)</string>
 
-    <string name="zo_trash_title">Recycle Bin (30 Days)</string>
     <string name="zo_trash_empty">Recycle Bin is empty.</string>
-    <string name="zo_trash_count">%1$d item(s) recoverable in MediaStore Trash.</string>
-    <string name="zo_empty_label">Empty</string>
     <string name="zo_restore_all">Restore All</string>
 
     <string name="zo_amoled_title">AMOLED Pure Black</string>
@@ -81,14 +57,55 @@
     <string name="zo_studio_save">Save Copy</string>
     <string name="zo_studio_saving">Rendering edited copy…</string>
     <string name="zo_studio_saved">Saved to Pictures/ZeroOne Studio</string>
-    <string name="zo_studio_auto">✨ Auto</string>
+    <string name="zo_studio_auto">Auto</string>
     <string name="zo_studio_auto_done">Auto enhanced</string>
     <string name="zo_studio_reset">Reset</string>
     <string name="zo_studio_exposure">Exposure</string>
     <string name="zo_studio_contrast">Contrast</string>
     <string name="zo_studio_saturation">Saturation</string>
     <string name="zo_selected_count">%1$d selected</string>
-    <string name="zo_select_all">Select all</string>
-    <string name="zo_select_none">Select none</string>
     <string name="zo_action_done">Done</string>
+    <string name="zo_tab_clean">Clean up</string>
+    <string name="zo_back">Back</string>
+    <string name="zo_close">Close</string>
+    <string name="zo_no_access_title">Gallery can\'t see your pictures</string>
+    <string name="zo_no_access_text">Allow access to photos and videos. They stay on this phone.</string>
+    <string name="zo_allow">Allow</string>
+    <string name="zo_open_settings">Open settings</string>
+    <string name="zo_empty_title">No pictures yet</string>
+    <string name="zo_empty_text">Pictures you take or save will be here.</string>
+    <string name="zo_open_camera">Open the camera</string>
+    <string name="zo_clean_total">%1$s can be freed</string>
+    <string name="zo_clean_used">Pictures and videos use %1$s</string>
+    <string name="zo_clean_nothing">Nothing to clean up</string>
+    <string name="zo_clean_none">None found</string>
+    <string name="zo_long_videos">Long videos</string>
+    <string name="zo_copies">Exact copies</string>
+    <string name="zo_old_screenshots">Old screenshots</string>
+    <string name="zo_look">View</string>
+    <string name="zo_trash_page">Trash</string>
+    <string name="zo_trash_text">Deleted pictures stay here for 30 days.</string>
+    <string name="zo_trash_tap">Tap a picture to restore it.</string>
+    <string name="zo_trash_delete_all">Delete all</string>
+    <string name="zo_vault_page">Vault</string>
+    <string name="zo_vault_text">Pictures here are hidden from every other app.</string>
+    <string name="zo_vault_how">Select pictures and choose Vault to hide them here.</string>
+    <string name="zo_vault_note">The vault locks when you leave Gallery.</string>
+    <string name="zo_move_to_vault">Move to the vault</string>
+    <string name="zo_settings">Settings</string>
+    <string name="zo_action_details">Details</string>
+    <string name="zo_no_place">No place saved</string>
+    <string name="zo_show_map">Show on the map</string>
+    <string name="zo_broken_title">This file can\'t be shown</string>
+    <string name="zo_broken_text">It is damaged or incomplete.</string>
+    <string name="zo_share_private_title">Remove place and camera data</string>
+    <string name="zo_share_private_on">Nobody can see where it was taken</string>
+    <string name="zo_share_private_off">The place can be read from the picture</string>
+    <string name="zo_share_private_failed">The data couldn\'t be removed, so nothing was shared</string>
+    <string name="zo_more">More</string>
+    <string name="zo_compare">Hold the picture to compare</string>
+    <string name="zo_rotate">Rotate</string>
+    <string name="zo_play_pause">Play or pause</string>
+    <string name="zo_video_position">Position in the video</string>
+    <string name="zo_sound">Sound</string>
 </resources>
